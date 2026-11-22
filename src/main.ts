@@ -215,7 +215,7 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         // Vault curation commands
         this.addCommand({
             id: "curate-vault",
-            name: "Vault: Bulk curate notes (clean/sort/reshelve/rename)",
+            name: "Vault: Bulk curate typed note metadata",
             callback: () =>
                 curateVault(
                     this.app,
@@ -292,9 +292,13 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                             actions.addItem(action => action.setTitle("Bulk update names").setIcon("pencil").setSection(section)
                                 .onClick(() => bulkRenameTypedNoteFiles(this.app, this.settings, this.noteTypeService,
                                     this.frontmatterService, directory)));
-                            actions.addItem(action => action.setTitle("Reshelve").setIcon("folder-input").setSection(section)
+                            actions.addItem(action => action.setTitle("Bulk reshelve").setIcon("folder-input").setSection(section)
                                 .onClick(() => curateVault(this.app, this.settings, this.noteTypeService,
-                                    this.frontmatterService, { directory, runClean: false, runSort: false, runReshelve: true })));
+                                    this.frontmatterService, { directory, addMissingFields: false, removeFields: "never",
+                                        purgeEmptyFields: false, runSort: false, runReshelve: true })));
+                            actions.addItem(action => action.setTitle("Bulk curate typed note metadata").setIcon("list-filter").setSection(section)
+                                .onClick(() => curateVault(this.app, this.settings, this.noteTypeService,
+                                    this.frontmatterService, { directory })));
                             return;
                         }
                         if (!(file instanceof TFile)) return;

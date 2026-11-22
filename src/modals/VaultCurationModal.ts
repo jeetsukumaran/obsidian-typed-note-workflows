@@ -6,10 +6,12 @@ import { addFileScopeSettings, FileScopeOptions } from "./FileScopeSettings";
  * Options collected from the vault curation modal
  */
 export interface VaultCurationOptions extends FileScopeOptions {
-    /** Run the clean operation */
-    runClean: boolean;
-    /** Clean mode */
-    cleanMode: "standard" | "strict";
+    /** Add absent schema fields without replacing existing values. */
+    addMissingFields: boolean;
+    /** Which fields outside the schema to purge. */
+    removeFields: "never" | "empty" | "all";
+    /** Purge empty fields, including schema-defined fields and empty defaults. */
+    purgeEmptyFields: boolean;
     /** Run the sort operation */
     runSort: boolean;
     /** Sort mode */
@@ -39,8 +41,9 @@ export class VaultCurationModal extends Modal {
             recursive: true,
             includePattern: "",
             excludePattern: "",
-            runClean: true,
-            cleanMode: "standard",
+            addMissingFields: true,
+            removeFields: "empty",
+            purgeEmptyFields: false,
             runSort: false,
             sortMode: settings.defaultFieldSort,
             runReshelve: false,
@@ -52,7 +55,7 @@ export class VaultCurationModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.createEl("h2", { text: "Curate vault" });
+        contentEl.createEl("h2", { text: "Bulk curate typed note metadata" });
 
         addFileScopeSettings(contentEl, this.app, this.options);
 
@@ -60,32 +63,37 @@ export class VaultCurationModal extends Modal {
 
         contentEl.createEl("h3", { text: "Operations" });
 
-        // Clean
-        let cleanModeRow: Setting;
         new Setting(contentEl)
-            .setName("Clean frontmatter")
-            .setDesc("Remove empty/undefined fields and add missing schema fields")
+            .setName("Add missing schema fields")
+            .setDesc("Add absent fields using schema defaults. Keep existing values unchanged.")
             .addToggle((toggle) =>
-                toggle.setValue(this.options.runClean).onChange((v) => {
-                    this.options.runClean = v;
-                    cleanModeRow.settingEl.toggle(v);
+                toggle.setValue(this.options.addMissingFields).onChange((v) => {
+                    this.options.addMissingFields = v;
                 })
             );
 
-        cleanModeRow = new Setting(contentEl)
-            .setName("Clean mode")
-            .setDesc("Standard: preserve defined fields, add missing. Strict: also remove undefined fields.")
+        new Setting(contentEl)
+            .setName("Purge fields outside schema")
+            .setDesc("All fields also removes populated fields outside the schema. Protected fields and fields with an unknown schema are retained.")
             .addDropdown((dd) =>
                 dd
-                    .addOption("standard", "Standard (inclusive)")
-                    .addOption("strict", "Strict (exclusive)")
-                    .setValue(this.options.cleanMode)
+                    .addOption("never", "Never")
+                    .addOption("empty", "Empty fields only (standard)")
+                    .addOption("all", "All fields (strict)")
+                    .setValue(this.options.removeFields)
                     .onChange((v) => {
-                        this.options.cleanMode = v as "standard" | "strict";
+                        this.options.removeFields = v as VaultCurationOptions["removeFields"];
                     })
             );
-        cleanModeRow.settingEl.setCssProps({ "padding-left": "2em" });
-        cleanModeRow.settingEl.toggle(this.options.runClean);
+
+        new Setting(contentEl)
+            .setName("Purge all empty fields")
+            .setDesc("Remove empty fields, including schema-defined fields and empty defaults added above. Protected fields and fields with an unknown schema are retained.")
+            .addToggle((toggle) =>
+                toggle.setValue(this.options.purgeEmptyFields).onChange((v) => {
+                    this.options.purgeEmptyFields = v;
+                })
+            );
 
         // Sort
         let sortModeRow: Setting;
@@ -139,7 +147,8 @@ export class VaultCurationModal extends Modal {
                     .setButtonText("Run")
                     .setCta()
                     .onClick(() => {
-                        if (!this.options.runClean && !this.options.runSort && !this.options.runReshelve) {
+                        if (!this.options.addMissingFields && this.options.removeFields === "never" &&
+                            !this.options.purgeEmptyFields && !this.options.runSort && !this.options.runReshelve) {
                             // Nothing selected — show inline hint
                             const hint = contentEl.createEl("p", {
                                 text: "Please enable at least one operation.",

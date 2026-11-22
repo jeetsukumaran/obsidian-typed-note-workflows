@@ -20,7 +20,7 @@ for (const submenus of [true, false]) {
             assert.deepEqual(actions.map(item => item.title), ["Update name", "Reshelve"]);
         }
         const { actions } = openFileMenu(env, env.app.vault.getAbstractFileByPath("inbox"), submenus);
-        assert.deepEqual(actions.map(item => item.title), ["Bulk update names", "Reshelve"]);
+        assert.deepEqual(actions.map(item => item.title), ["Bulk update names", "Bulk reshelve", "Bulk curate typed note metadata"]);
         const schemaMenu = openFileMenu(env, env.app.vault.getAbstractFileByPath("types/project.md"), submenus);
         assert.deepEqual(schemaMenu.actions.map(item => item.title), ["Update name", "Reshelve", "Rename note type", "Copy fields from…"]);
         for (const path of ["picture.png", "catalog.base", "canvas.canvas"]) {
@@ -53,7 +53,8 @@ for (const submenus of [true, false]) {
     }
 }
 
-for (const actionName of ["Bulk update names", "Reshelve"]) {
+for (const actionName of ["Bulk update names", "Bulk reshelve", "Bulk curate typed note metadata"]) {
+    const curation = actionName === "Bulk curate typed note metadata";
     for (const cancel of [true, false]) {
         test(`folder ${actionName} preselects the clicked folder and ${cancel ? "cancels" : "processes only its notes"}`, async () => {
             const env = await assignmentHost({ frontmatter: metadata, path: "projects/clicked/old.md", active: false });
@@ -66,19 +67,22 @@ for (const actionName of ["Bulk update names", "Reshelve"]) {
             const modal = env.modals.at(-1);
             assert.equal(control(modal, "Directory").value, "projects/clicked");
             assert.equal(control(modal, "Recursive").value, true);
-            if (actionName === "Reshelve") {
-                assert.equal(control(modal, "Clean frontmatter").value, false);
+            if (actionName !== "Bulk update names") {
+                assert.equal(control(modal, "Add missing schema fields").value, curation);
+                assert.equal(control(modal, "Purge fields outside schema").value, curation ? "empty" : "never");
+                assert.equal(control(modal, "Purge all empty fields").value, false);
                 assert.equal(control(modal, "Sort frontmatter").value, false);
-                assert.equal(control(modal, "Reshelve files").value, true);
+                assert.equal(control(modal, "Reshelve files").value, !curation);
                 assert.equal(control(modal, "Rename files when reshelving").value, true);
             }
             assert.equal(env.renames.length, 0, "Opening the menu action waits for the dialog submission");
-            click(modal, cancel ? "Cancel" : actionName === "Reshelve" ? "Run" : "Update names");
+            click(modal, cancel ? "Cancel" : actionName === "Bulk update names" ? "Update names" : "Run");
             await completion;
-            assert.equal(env.file.path, cancel ? "projects/clicked/old.md"
-                : `${actionName === "Reshelve" ? "content/project" : "projects/clicked"}/20240102T0304--New title.md`);
+            assert.equal(env.file.path, cancel || curation ? "projects/clicked/old.md"
+                : `${actionName === "Bulk reshelve" ? "content/project" : "projects/clicked"}/20240102T0304--New title.md`);
             assert.equal(other.path, "elsewhere/active.md");
-            assert.equal(env.writes.length, 0);
+            assert.equal(env.writes.length, curation && !cancel ? 1 : 0);
+            assert.deepEqual(env.frontmatter, curation && !cancel ? { ...metadata, zeta: false, shared: null, alpha: "" } : metadata);
             assert.equal(env.errors.length, 0);
         });
     }
@@ -95,7 +99,7 @@ for (const actionName of ["Bulk update names", "Reshelve"]) {
         control(modal, "Recursive").change(false);
         control(modal, "Include pattern").change("no-match");
         control(modal, "Exclude pattern").change("ignored");
-        click(modal, actionName === "Reshelve" ? "Run" : "Update names");
+        click(modal, actionName === "Bulk update names" ? "Update names" : "Run");
         await completion;
         assert.equal(env.renames.length, 0);
         assert.match(env.notices.at(-1), /No files matched/);
@@ -107,7 +111,7 @@ for (const folder of [false, true]) {
         const original = { ...metadata, title: "" };
         const env = await assignmentHost({ frontmatter: original, path: "inbox/keep.qmd", active: false });
         const { actions } = openFileMenu(env, folder ? env.app.vault.getAbstractFileByPath("inbox") : env.file);
-        const completion = actions.find(item => item.title === "Reshelve").callback();
+        const completion = actions.find(item => item.title === (folder ? "Bulk reshelve" : "Reshelve")).callback();
         const modal = env.modals.at(-1);
         control(modal, folder ? "Rename files when reshelving" : "Rename file").change(false);
         click(modal, folder ? "Run" : "Reshelve");

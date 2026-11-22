@@ -1,5 +1,5 @@
 import { App, Notice, TFile, TFolder } from "obsidian";
-import { TypedNoteWorkflowsSettings, CleanupOptions, DEFAULT_CLEANUP_OPTIONS } from "../types";
+import { TypedNoteWorkflowsSettings, CleanupOptions } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
 import { FrontmatterService } from "../services/FrontmatterService";
 import { TypedNoteUpdateService } from "../services/TypedNoteUpdateService";
@@ -40,18 +40,24 @@ export async function curateVault(
 
     new Notice(`Starting curation on ${files.length} file(s)…`);
 
-    const totals = { cleaned: 0, sorted: 0, reshelved: 0, errors: 0 };
+    const totals = { added: 0, purged: 0, sorted: 0, reshelved: 0, errors: 0 };
     const typedNoteUpdates = new TypedNoteUpdateService(app, settings, noteTypeService, frontmatterService);
+    const editMetadata = opts.addMissingFields || opts.removeFields !== "never" || opts.purgeEmptyFields || opts.runSort;
+    const cleanupOptions: CleanupOptions = {
+        preserveDefinedFields: !opts.purgeEmptyFields,
+        removeUndefinedFields: opts.removeFields === "all",
+        removeEmptyUndefinedFields: opts.purgeEmptyFields || opts.removeFields !== "never",
+        addMissingFields: opts.addMissingFields,
+        sortMode: opts.runSort ? opts.sortMode : "none",
+    };
 
     for (const file of files) {
         try {
-            if (opts.runClean) {
-                await runCleanOnFile(file, opts, settings, noteTypeService, frontmatterService);
-                totals.cleaned++;
-            }
-            if (opts.runSort) {
-                await frontmatterService.sortFrontmatter(file, opts.sortMode);
-                totals.sorted++;
+            if (editMetadata) {
+                const stats = await frontmatterService.cleanFrontmatter(file, cleanupOptions);
+                totals.added += stats.added.length;
+                totals.purged += stats.removed.length;
+                if (opts.runSort) totals.sorted++;
             }
             if (opts.runReshelve) {
                 const result = await typedNoteUpdates.reshelve(file, opts.autoRename);
@@ -112,39 +118,15 @@ function collectFromFolder(
     }
 }
 
-// ─── Clean ────────────────────────────────────────────────────────────────────
-
-async function runCleanOnFile(
-    file: TFile,
-    opts: VaultCurationOptions,
-    settings: TypedNoteWorkflowsSettings,
-    noteTypeService: NoteTypeService,
-    frontmatterService: FrontmatterService
-): Promise<void> {
-    const cleanOptions: CleanupOptions =
-        opts.cleanMode === "strict"
-            ? {
-                  preserveDefinedFields: true,
-                  removeUndefinedFields: true,
-                  addMissingFields: true,
-                  sortMode: "none",
-              }
-            : {
-                  ...DEFAULT_CLEANUP_OPTIONS,
-                  sortMode: "none", // sort handled separately if opts.runSort
-              };
-
-    await frontmatterService.cleanFrontmatter(file, cleanOptions);
-}
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function buildSummaryMessage(
-    totals: { cleaned: number; sorted: number; reshelved: number; errors: number },
+    totals: { added: number; purged: number; sorted: number; reshelved: number; errors: number },
     total: number
 ): string {
     const parts: string[] = [`Processed ${total} file(s)`];
-    if (totals.cleaned) parts.push(`cleaned ${totals.cleaned}`);
+    if (totals.added) parts.push(`added ${totals.added} field(s)`);
+    if (totals.purged) parts.push(`purged ${totals.purged} field(s)`);
     if (totals.sorted) parts.push(`sorted ${totals.sorted}`);
     if (totals.reshelved) parts.push(`reshelved ${totals.reshelved}`);
     if (totals.errors) parts.push(`${totals.errors} error(s) — see console`);

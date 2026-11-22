@@ -206,8 +206,11 @@ export class FrontmatterService {
                     (options.removeUndefinedFields && noteTypeInfo !== null));
             if (remove) toRemove.push({ key, value, isEmpty });
         }
+        // Only originally absent fields receive defaults. Empty defaults must
+        // not undo a request to purge empty schema fields.
         const toAdd = options.addMissingFields && noteTypeInfo
-            ? [...noteTypeInfo.fieldDefaults.keys()].filter(key => !Object.prototype.hasOwnProperty.call(fm, key)) : [];
+            ? [...noteTypeInfo.fieldDefaults].filter(([key, value]) => !Object.prototype.hasOwnProperty.call(fm, key) &&
+                (options.preserveDefinedFields || protectedFields.has(key) || !isEmptyValue(value))).map(([key]) => key) : [];
         return { toRemove, toAdd };
     }
 
@@ -221,7 +224,8 @@ export class FrontmatterService {
         const analysis = this.analyzeCleanup(original, noteTypeInfo, options, schemaComplete, protectedFields);
         const removed = new Set(analysis.toRemove.map(entry => entry.key));
         const frontmatter = Object.fromEntries(Object.entries(original).filter(([key]) => !removed.has(key)));
-        const added = this.insertFields(frontmatter, options.addMissingFields ? noteTypeInfo?.fieldDefaults ?? new Map() : new Map(),
+        const additions = new Map(analysis.toAdd.map(key => [key, noteTypeInfo?.fieldDefaults.get(key)]));
+        const added = this.insertFields(frontmatter, additions,
             noteTypeInfo?.fieldOrder ?? null, options.sortMode === "none" ? "append" : options.sortMode);
         const stats: CleanupStats = {
             removed: [...removed], added: Object.keys(frontmatter).filter(key => !Object.prototype.hasOwnProperty.call(original, key)),

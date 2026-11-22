@@ -113,7 +113,7 @@ Command labels begin with a scope so related actions group together:
 | Scope | Actions |
 |---|---|
 | `Note file:` | Create a typed note, assign its type, update its name, reshelve it, and edit its frontmatter. |
-| `Vault:` | Bulk assign note types, update names, and curate notes. |
+| `Vault:` | Bulk assign note types, update names, and curate typed note metadata. |
 | `Navigate:` | Open a typed note or move to the next or previous matching note. |
 | `Note type:` | Clone or rename a note type, copy field definitions, and create a catalog. |
 | `Workspace:` | Clean the workspace. |
@@ -177,15 +177,17 @@ Right-click a note or folder and open **Typed Note Workflows**:
 | Target | Actions |
 |---|---|
 | Markdown (`.md`) or Quarto (`.qmd`) note | **Update name**, **Reshelve** |
-| Folder | **Bulk update names**, **Reshelve** |
+| Folder | **Bulk update names**, **Bulk reshelve**, **Bulk curate typed note metadata** |
 
 File actions operate on the clicked note, including when a different note is
 active or no note is open. Folder actions open the bulk dialog with the clicked
 folder selected, recursion enabled, and include/exclude filters available.
-Folder **Reshelve** opens **Curate vault** with reshelving enabled and clean/sort
-disabled. Both file and folder reshelving default to applying filename rules;
-turn off renaming to preserve existing filenames. Opening a scope or reshelve
-dialog makes no changes until it is submitted.
+**Bulk curate typed note metadata** opens the curation dialog for the clicked
+folder with standard metadata cleaning selected. **Bulk reshelve** opens the
+same dialog with reshelving enabled and metadata operations disabled.
+Both file and folder reshelving default
+to applying filename rules; turn off renaming to preserve existing filenames.
+Opening a scope or reshelve dialog makes no changes until it is submitted.
 
 Note type definition files also offer **Rename note type** and **Copy fields
 from…** within this submenu. Hosts without submenu support show the same actions
@@ -204,8 +206,8 @@ without its extension. Accepting saves the title to that field and uses it in
 the path and filename templates. Cancelling or submitting an empty value skips
 reshelving that note. Preserving the filename does not prompt for or insert a
 title; folder templates use the existing metadata. This also applies to the
-reshelve operation in **Curate vault**; any earlier clean or sort operations
-remain applied.
+reshelve operation in **Vault: Bulk curate typed note metadata**; any earlier
+metadata operations remain applied.
 
 Reshelving, filename renaming, and note type assignment share title prompting,
 path planning, collision checks, and move recovery. A failed move leaves metadata
@@ -230,8 +232,9 @@ the original filename.
 
 Applies filename rules to Markdown (`.md`) and Quarto (`.qmd`) notes in a chosen
 folder. **Directory**, **Recursive**, **Include pattern**, and **Exclude pattern**
-work as in **Curate vault**. A blank directory selects the vault root. Filters
-match the original vault-relative paths before any files are renamed.
+work as in **Vault: Bulk curate typed note metadata**. A blank directory selects
+the vault root. Filters match the original vault-relative paths before any files
+are renamed.
 
 Click **Update names** to run. Each note stays in its current folder. The command
 prompts for missing titles, skips notes whose title prompt is cancelled, and
@@ -529,24 +532,62 @@ Clicking **Assign** commits the operation on the checked files only.
 
 ---
 
-### Vault: Bulk curate notes (clean/sort/reshelve/rename)
+### Vault: Bulk curate typed note metadata
 
-Batch-applies any combination of clean, sort, and reshelve operations across a scoped set of notes. A configuration dialog lets you specify:
+Batch-applies any combination of field addition, purging, sorting, and reshelving
+across Markdown (`.md`) and Quarto (`.qmd`) notes. A configuration dialog lets you
+specify:
 
 **Scope**
+
 - **Directory** — vault-relative folder to operate on, with autocomplete. Leave blank for the vault root.
 - **Recursive** — whether to include notes in subdirectories.
 
 **Filters**
+
 - **Include pattern** — regex that file paths must match (e.g. `^projects/`). Leave blank to include all.
 - **Exclude pattern** — regex that file paths must not match (e.g. `^system/`). Leave blank to exclude none.
 
 **Operations** (enable any combination)
-- **Clean frontmatter** — standard (add missing, preserve everything else) or strict (add missing, remove undefined).
+
+- **Add missing schema fields** — insert absent fields using schema defaults,
+  without replacing existing values. Enabled by default.
+- **Purge fields outside schema** — **Never**, **Empty fields only (standard)**
+  (the default), or **All fields (strict)**. Strict also removes populated fields
+  outside the schema.
+- **Purge all empty fields** — remove empty fields even when declared by the
+  schema. Disabled by default. Protected fields are retained, and an incomplete
+  schema prevents removal of unknown fields.
 - **Sort frontmatter** — schema order or alphabetical.
 - **Reshelve files** — move each note according to its note type's path rules.
 - **Rename files when reshelving** — apply current filename rules; enabled by
   default. Turn off to preserve current filenames and skip missing-title prompts.
+
+Common configurations:
+
+| Operation | Add missing schema fields | Purge fields outside schema | Purge all empty fields |
+|---|---|---|---|
+| Add only | On | Never | Off |
+| Purge empty fields outside the schema only | Off | Empty fields only | Off |
+| Purge all fields outside the schema only | Off | All fields | Off |
+| Purge all empty fields, including schema fields | Off | Never | On |
+| Standard clean (default) | On | Empty fields only | Off |
+| Strict clean | On | All fields | Off |
+
+Sorting and reshelving can be added to any configuration. For sorting alone,
+turn off addition and both purge options. Leave reshelving off for metadata-only
+processing.
+
+When addition and purging are combined, only originally absent fields receive
+defaults, and empty schema defaults are omitted when **Purge all empty fields**
+is enabled. Existing empty values are removed rather than replaced with defaults.
+Nulls, blank strings, empty lists and objects, and lists containing only null or
+blank values count as empty; `0` and `false` do not. The note-type property and
+tags used to bind a schema are protected from purging.
+
+Click **Run** to apply the selected operations. The final notice reports fields
+added and purged, files sorted and reshelved, and any errors. Cancel leaves notes
+unchanged. The command retains its existing ID, so assigned hotkeys continue to work.
 
 ---
 

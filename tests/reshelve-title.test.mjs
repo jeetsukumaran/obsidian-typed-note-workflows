@@ -115,7 +115,8 @@ test("vault curation also prompts before reshelving a note without a title", asy
     const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md" });
     env.classes.VaultCurationModal.prototype.openAndGetValue = async () => ({
         directory: "inbox", recursive: true, includePattern: "", excludePattern: "",
-        runClean: false, runSort: false, runReshelve: true, autoRename: true,
+        addMissingFields: false, removeFields: "never", purgeEmptyFields: false,
+        runSort: false, runReshelve: true, autoRename: true,
     });
     const prompt = await openPrompt(env, env.plugin.commands.get("curate-vault").callback());
     prompt.click("OK");

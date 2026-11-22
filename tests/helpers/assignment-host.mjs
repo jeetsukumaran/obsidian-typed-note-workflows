@@ -155,6 +155,7 @@ export async function assignmentHost({
         querySelector() { return null; }
         querySelectorAll() { return []; }
         scrollIntoView() {}
+        remove() { this.removed = true; }
         toggle(value) { this.visible = value; }
         setCssProps(value) { this.cssProps = value; }
     }
