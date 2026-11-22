@@ -175,7 +175,7 @@
     margin-bottom: 1em;
 }
 
-.clone-note-type-modal .clone-field-hint {
+.clone-note-type-modal .clone-property-hint {
     color: var(--text-muted);
     font-size: 0.85em;
     margin-bottom: 0.5em;
@@ -190,21 +190,21 @@
     padding-left: 0.25em;
 }
 
-/* Scrollable field list */
-.clone-field-list {
+/* Scrollable property list */
+.clone-property-list {
     max-height: 380px;
     overflow-y: auto;
     margin-bottom: 1em;
     padding-right: 4px;
 }
 
-/* Each field row — extends the shared mapping-row style */
-.clone-field-row {
+/* Each property row — extends the shared mapping-row style */
+.clone-property-row {
     gap: 8px;
 }
 
 /* Checkbox */
-.clone-field-checkbox {
+.clone-property-checkbox {
     flex-shrink: 0;
     width: 16px;
     height: 16px;
@@ -213,7 +213,7 @@
 }
 
 /* Rename input — grows to fill available space */
-.clone-field-name-input {
+.clone-property-name-input {
     flex: 1 1 0;
     min-width: 80px;
     background: var(--background-primary);
@@ -225,13 +225,13 @@
     transition: opacity 150ms ease;
 }
 
-.clone-field-name-input:focus {
+.clone-property-name-input:focus {
     outline: none;
     border-color: var(--interactive-accent);
 }
 
-/* Field type badge */
-.clone-field-type-badge {
+/* Property type badge */
+.clone-property-type-badge {
     flex-shrink: 0;
     font-size: 0.72em;
     color: var(--text-faint);
@@ -248,15 +248,15 @@
     display: none;
 }
 
-/* Disabled state for unchecked field name inputs */
-.clone-field-name-input--disabled {
+/* Disabled state for unchecked property name inputs */
+.clone-property-name-input--disabled {
     opacity: 0.4;
 }
 
-/* ── Copy Fields From Modal ──────────────────────────────────────────────── */
+/* ── Copy Properties From Modal ──────────────────────────────────────────────── */
 
 /* Source → target header line */
-.copy-fields-meta {
+.copy-properties-meta {
     display: flex;
     align-items: center;
     gap: 0.35em;
@@ -265,29 +265,29 @@
     font-size: 0.9em;
 }
 
-.copy-fields-source-label {
+.copy-properties-source-label {
     color: var(--text-accent);
     font-weight: 500;
 }
 
-.copy-fields-arrow {
+.copy-properties-arrow {
     color: var(--text-faint);
 }
 
-.copy-fields-target-label {
+.copy-properties-target-label {
     color: var(--text-accent);
     font-weight: 500;
 }
 
 /* Legend paragraph */
-.copy-fields-legend {
+.copy-properties-legend {
     color: var(--text-muted);
     font-size: 0.83em;
     margin-bottom: 0.6em;
 }
 
-/* "overwrite" badge — appears on rows for fields already in the target */
-.copy-fields-overwrite-badge {
+/* "overwrite" badge — appears on rows for properties already in the target */
+.copy-properties-overwrite-badge {
     flex-shrink: 0;
     font-size: 0.72em;
     color: var(--text-on-accent);
@@ -299,7 +299,7 @@
 }
 
 /* Inline variant used in the legend */
-.copy-fields-overwrite-badge--inline {
+.copy-properties-overwrite-badge--inline {
     display: inline;
     vertical-align: middle;
 }
@@ -386,26 +386,26 @@
     overflow-wrap: anywhere;
 }
 
-.tnw-create-modal .tnw-create-field {
+.tnw-create-modal .tnw-create-property {
     border-top: 1px solid var(--background-modifier-border);
 }
 
-.tnw-create-modal .tnw-create-field > .setting-item {
+.tnw-create-modal .tnw-create-property > .setting-item {
     border-top: 0;
 }
 
-.tnw-create-modal .tnw-create-text-field {
+.tnw-create-modal .tnw-create-text-property {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
 }
 
-.tnw-create-modal .tnw-create-text-field .setting-item-control,
-.tnw-create-modal .tnw-create-text-field textarea {
+.tnw-create-modal .tnw-create-text-property .setting-item-control,
+.tnw-create-modal .tnw-create-text-property textarea {
     width: 100%;
 }
 
-.tnw-create-modal .tnw-create-text-field .setting-item-control {
+.tnw-create-modal .tnw-create-text-property .setting-item-control {
     flex-wrap: wrap;
 }
 

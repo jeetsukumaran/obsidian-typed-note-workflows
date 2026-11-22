@@ -36,7 +36,7 @@ async function submit(modal) {
     await until(() => !modal.saving);
 }
 
-test("creation command renders and saves typed, inherited and nested fields with the selected body", async () => {
+test("creation command renders and saves typed, inherited and nested properties with the selected body", async () => {
     const before = moment();
     const { env, modal, completion } = await open({
         selection: "Selected **body**\n",
@@ -172,13 +172,13 @@ test("file pickers preserve Base group order, display aliases, and links relativ
     control(picker, "First name").change(true);
     control(picker, "Last name").change(true);
     click(picker, "Use selected files");
-    await until(() => modal.draft.fields.find(field => field.definition.name === "related").links.length === 2);
+    await until(() => modal.draft.properties.find(field => field.definition.name === "related").links.length === 2);
     control(modal, "cover").click();
     await until(() => env.modals.at(-1).items?.length === 1);
     const mediaPicker = env.modals.at(-1);
     assert.equal(mediaPicker.items[0].file.path, "images/cover.png");
     click(mediaPicker, "Select");
-    await until(() => modal.draft.fields.find(field => field.definition.name === "cover").links.length === 1);
+    await until(() => modal.draft.properties.find(field => field.definition.name === "cover").links.length === 1);
     await submit(modal); await completion;
     assert.deepEqual(frontmatter(env).related, ["[Last name](../refs/z.md)", "[First name](../refs/a.md)"]);
     assert.equal(frontmatter(env).cover, "[cover](../images/cover.png)");
@@ -221,7 +221,7 @@ for (const [name, input, error] of [
     click(modal, "Cancel"); await completion;
 });
 
-test("collision can be corrected in the same form without losing metadata", async () => {
+test("collision can be corrected in the same form without losing properties", async () => {
     const { env, modal, completion } = await open({
         collision: "content/project/Existing.md", settings: { filenameMappings: [[".*", "{{ title }}"]] },
         schemas: { project: { fields: [field("notes")] } },
@@ -240,7 +240,7 @@ test("collision can be corrected in the same form without losing metadata", asyn
 
 for (const source of ["none", "metadata-menu"]) test(`creation works with ${source === "none" ? "standalone schemas" : "Metadata Menu"}`, async () => {
     const { env, modal, completion } = await open({ source,
-        settings: { fields: { title: "heading", noteType: "kind" }, defaultFieldSort: "alphabetical" },
+        settings: { propertyNames: { title: "heading", noteType: "kind" }, defaultPropertySort: "alphabetical" },
         schemas: { project: { fields: [field("zeta"), field("alpha", "Multi"), field("kind")] } },
     });
     control(modal, "heading").change("Custom title");
@@ -310,9 +310,9 @@ test("deleted file selections must be corrected before creation", async () => {
     await until(() => env.modals.at(-1).items?.length);
     const picker = env.modals.at(-1);
     control(picker, env.file.basename).click();
-    await until(() => modal.draft.fields.find(field => field.definition.name === "reference").links.length);
+    await until(() => modal.draft.properties.find(field => field.definition.name === "reference").links.length);
     const originalGet = env.app.vault.getAbstractFileByPath;
-    const selected = modal.draft.fields.find(field => field.definition.name === "reference").links[0].file;
+    const selected = modal.draft.properties.find(field => field.definition.name === "reference").links[0].file;
     // Replace the chosen file with a new object at the same path: the old selection is stale.
     env.app.vault.getAbstractFileByPath = path => path === selected.path ? { path } : originalGet(path);
     await submit(modal);

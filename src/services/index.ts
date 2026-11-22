@@ -1,2 +1,2 @@
 export { NoteTypeService } from "./NoteTypeService";
-export { FrontmatterService } from "./FrontmatterService";
+export { NotePropertiesService } from "./NotePropertiesService";

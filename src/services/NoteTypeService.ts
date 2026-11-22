@@ -1,19 +1,19 @@
 import { App, TFile, Notice } from "obsidian";
-import { TypedNoteWorkflowsSettings, NoteTypeFieldInfo, NoteTypeDefinitionFrontmatter, FieldDefinition, SchemaResolution } from "../types";
-import { getDefaultValueForFieldType } from "../utils/helpers";
+import { TypedNoteWorkflowsSettings, NoteTypePropertyInfo, NoteTypeDefinitionProperties, PropertyDefinition, SchemaResolution } from "../types";
+import { getDefaultValueForPropertyType } from "../utils/helpers";
 import { resolveDefinition, stringList } from "../schema/definitions";
 
 type Source = Exclude<TypedNoteWorkflowsSettings["schemaSource"], "auto">;
 export interface SchemaPlugin {
     settings?: Record<string, unknown>;
-    api?: { version?: string; getSchema?: (name: string) => Promise<{ fields: FieldDefinition[] } | null> };
+    api?: { version?: string; getSchema?: (name: string) => Promise<{ fields: PropertyDefinition[] } | null> };
     saveSettings?: () => Promise<void>;
     /** Metadata Menu's saveSettings serializes this live list into fileClassQueries. */
     initialFileClassQueries?: Record<string, unknown>[];
 }
 interface Bookmark { type: string; title?: string; path?: string; items?: Bookmark[] }
 
-/** Owns provider selection and complete root schemas for every metadata operation. */
+/** Owns provider selection and complete root schemas for every property operation. */
 export class NoteTypeService {
     constructor(private app: App, private settings: TypedNoteWorkflowsSettings) {}
 
@@ -43,10 +43,10 @@ export class NoteTypeService {
     }
 
     /** FileClass has separate write formats; a blank default means native ISO. */
-    getDateFormat(field: FieldDefinition): string | undefined {
-        const own = !Array.isArray(field.options) ? field.options?.dateFormat : undefined;
+    getDateFormat(property: PropertyDefinition): string | undefined {
+        const own = !Array.isArray(property.options) ? property.options?.dateFormat : undefined;
         if (typeof own === "string" && own.trim()) return own;
-        const key = { date: "defaultDateFormat", datetime: "defaultDateTimeFormat", time: "defaultTimeFormat" }[field.type.toLowerCase()];
+        const key = { date: "defaultDateFormat", datetime: "defaultDateTimeFormat", time: "defaultTimeFormat" }[property.type.toLowerCase()];
         const fallback = key ? this.providerSettings()[key] : undefined;
         return typeof fallback === "string" && fallback.trim() ? fallback : undefined;
     }
@@ -54,16 +54,16 @@ export class NoteTypeService {
     /** Captured by edit plans so schema or binding changes cannot authorize stale removal. */
     schemaSignature(file: TFile): string {
         return JSON.stringify([
-            this.getSource(), this.getNoteTypeFieldName(), this.getNoteTypesPath(), this.settings.dateFormat,
+            this.getSource(), this.getNoteTypePropertyName(), this.getNoteTypesPath(), this.settings.dateFormat,
             this.providerSettings().globalFileClass, this.providerSettings().fileClassQueries,
-            this.noteTypeFiles().map(definition => [definition.path, this.getNoteTypeFrontmatter(this.nameOf(definition))]),
+            this.noteTypeFiles().map(definition => [definition.path, this.getNoteTypeProperties(this.nameOf(definition))]),
             this.app.metadataCache.getFileCache(file)?.tags, this.bookmarkGroups(file.path),
         ]);
     }
 
-    getNoteTypeFieldName(): string {
+    getNoteTypePropertyName(): string {
         const alias = this.providerSettings().fileClassAlias;
-        return this.settings.fields.noteType || (typeof alias === "string" && alias ? alias : "fileClass");
+        return this.settings.propertyNames.noteType || (typeof alias === "string" && alias ? alias : "fileClass");
     }
 
     getNoteTypesPath(): string {
@@ -93,37 +93,37 @@ export class NoteTypeService {
         return file instanceof TFile ? file : null;
     }
 
-    getNoteTypeFrontmatter(noteTypeName: string): NoteTypeDefinitionFrontmatter | null {
+    getNoteTypeProperties(noteTypeName: string): NoteTypeDefinitionProperties | null {
         const file = this.getNoteTypeFile(noteTypeName);
         const cache = file ? this.app.metadataCache.getFileCache(file) : null;
         return cache ? cache.frontmatter ?? {} : null;
     }
 
     /** Own declarations for schema editing; note operations use resolved schemas. */
-    getNoteTypeFieldDefinitions(noteTypeName: string): FieldDefinition[] | null {
-        const fields = this.getNoteTypeFrontmatter(noteTypeName)?.fields;
-        return Array.isArray(fields) ? fields : null;
+    getNoteTypePropertyDefinitions(noteTypeName: string): PropertyDefinition[] | null {
+        const properties = this.getNoteTypeProperties(noteTypeName)?.fields;
+        return Array.isArray(properties) ? properties : null;
     }
 
-    async getNoteTypeFieldInfo(noteTypeName: string): Promise<NoteTypeFieldInfo | null> {
+    async getNoteTypePropertyInfo(noteTypeName: string): Promise<NoteTypePropertyInfo | null> {
         const result = await this.resolveNoteTypeInfo(noteTypeName);
         if (!result.schemaComplete) throw new Error(result.issues.join("; "));
         return result.noteTypeInfo;
     }
 
-    async getFieldSortOrder(noteTypeName: string): Promise<string[] | null> {
-        return (await this.getNoteTypeFieldInfo(noteTypeName))?.fieldOrder ?? null;
+    async getPropertySortOrder(noteTypeName: string): Promise<string[] | null> {
+        return (await this.getNoteTypePropertyInfo(noteTypeName))?.propertyOrder ?? null;
     }
 
     async resolveNoteTypeInfo(noteTypeValue: unknown): Promise<SchemaResolution> {
         return this.resolveNames(stringList(noteTypeValue), false);
     }
 
-    /** Evaluate explicit and contextual classes against the proposed metadata and path. */
+    /** Evaluate explicit and contextual classes against the proposed properties and path. */
     async resolveNoteSchema(file: TFile, fm: Record<string, unknown>, path = file.path): Promise<SchemaResolution> {
         const binding = this.noteBinding(file, fm, path);
         const result = await this.resolveNames(binding.names, this.isNoteTypeDefinitionFile(file));
-        if (binding.tagBound && Object.prototype.hasOwnProperty.call(fm, "tags")) result.protectedFields.add("tags");
+        if (binding.tagBound && Object.prototype.hasOwnProperty.call(fm, "tags")) result.protectedProperties.add("tags");
         result.issues.push(...binding.issues);
         result.schemaComplete = result.issues.length === 0;
         return result;
@@ -134,7 +134,7 @@ export class NoteTypeService {
     }
 
     getPrimaryNoteType(file: TFile, fm: Record<string, unknown>): string | undefined {
-        const explicit = stringList(fm[this.getNoteTypeFieldName()]);
+        const explicit = stringList(fm[this.getNoteTypePropertyName()]);
         const names = this.getNoteTypeNames(file, fm);
         const global = this.providerSettings().globalFileClass;
         return explicit[0] ?? names.find(name => name !== global) ?? names[0];
@@ -147,7 +147,7 @@ export class NoteTypeService {
 
     private noteBinding(file: TFile, fm: Record<string, unknown>, path: string): { names: string[]; tagBound: boolean; issues: string[] } {
         const source = this.getSource();
-        const names = stringList(fm[this.getNoteTypeFieldName()]);
+        const names = stringList(fm[this.getNoteTypePropertyName()]);
         const tags = [...stringList(fm.tags), ...(this.app.metadataCache.getFileCache(file)?.tags ?? []).map(tag => tag.tag)]
             .map(tag => tag.replace(/^#/, ""));
         const folder = path.slice(0, Math.max(0, path.lastIndexOf("/"))) || "/";
@@ -156,15 +156,15 @@ export class NoteTypeService {
         const paths = new Map<string, string>();
         const groups = new Map<string, string>();
         const issues: string[] = [];
-        const noteTypeValue = fm[this.getNoteTypeFieldName()];
+        const noteTypeValue = fm[this.getNoteTypePropertyName()];
         if (noteTypeValue != null && typeof noteTypeValue !== "string" &&
             !(Array.isArray(noteTypeValue) && noteTypeValue.every(value => typeof value === "string"))) {
-            issues.push("The note type field must contain a class name or a list of class names");
+            issues.push("The note type property must contain a class name or a list of class names");
         }
         // A missing declaration may have bound this note. Never infer a complete schema from it.
         for (const definition of this.noteTypeFiles()) {
             const name = this.nameOf(definition);
-            const schema = this.getNoteTypeFrontmatter(name);
+            const schema = this.getNoteTypeProperties(name);
             if (!schema) { issues.push(`Schema not yet available: ${name}`); continue; }
             const mapped = typeof schema.mapWithTag === "string" ? schema.mapWithTag.toLowerCase() === "true" : !!schema.mapWithTag;
             for (const tag of [...(mapped ? [name] : []), ...stringList(schema.tagNames)]) {
@@ -192,7 +192,7 @@ export class NoteTypeService {
         }
         if (source === "metadata-menu" && Array.isArray(this.providerSettings().fileClassQueries) &&
             (this.providerSettings().fileClassQueries as unknown[]).length) {
-            issues.push("Metadata Menu query bindings cannot be evaluated for a proposed note; metadata removal is disabled");
+            issues.push("Metadata Menu query bindings cannot be evaluated for a proposed note; property removal is disabled");
         }
         return { names, tagBound, issues };
     }
@@ -210,11 +210,11 @@ export class NoteTypeService {
         const names = this.withGlobal(input, isDefinition);
         const issues: string[] = [];
         if (source !== "standalone" && !this.plugin(source)) issues.push(`Schema integration is not enabled: ${source}`);
-        const fields = new Map<string, FieldDefinition>();
+        const properties = new Map<string, PropertyDefinition>();
         for (const name of names) {
-            const resolved = resolveDefinition(name, value => this.getNoteTypeFrontmatter(value), source === "metadata-menu");
+            const resolved = resolveDefinition(name, value => this.getNoteTypeProperties(value), source === "metadata-menu");
             issues.push(...resolved.issues);
-            let own = [...resolved.fields, ...resolved.nestedFields];
+            let own = [...resolved.properties, ...resolved.nestedProperties];
             const plugin = this.plugin(source);
             const folder = plugin?.settings?.classFilesPath;
             // The public API supplies resolved order and inheritance. Explicit folder overrides
@@ -225,41 +225,41 @@ export class NoteTypeService {
                     const schema = await plugin.api.getSchema(name);
                     if (!schema || !Array.isArray(schema.fields)) throw new Error("Schema index is not ready");
                     own = schema.fields;
-                    const roots = own.filter(field => !field.path);
-                    const expected = new Set(resolved.fields.map(field => field.name));
-                    if (roots.length !== expected.size || roots.some(field => !expected.has(field.name))) {
+                    const roots = own.filter(property => !property.path);
+                    const expected = new Set(resolved.properties.map(property => property.name));
+                    if (roots.length !== expected.size || roots.some(property => !expected.has(property.name))) {
                         throw new Error("Schema index is out of date");
                     }
                 } catch (error) {
                     issues.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
                 }
             }
-            for (const field of own) {
-                const key = JSON.stringify([field.path ?? "", field.name]);
-                if (source === "metadata-menu" && fields.has(key)) continue;
-                if (source !== "metadata-menu") fields.delete(key);
-                fields.set(key, field);
+            for (const property of own) {
+                const key = JSON.stringify([property.path ?? "", property.name]);
+                if (source === "metadata-menu" && properties.has(key)) continue;
+                if (source !== "metadata-menu") properties.delete(key);
+                properties.set(key, property);
             }
         }
         const global = this.providerSettings().globalFileClass;
-        const rootFields = [...fields.values()].filter(field => !field.path);
-        if (source === "metadata-menu" && !isDefinition && !rootFields.length && typeof global === "string" && global && !names.includes(global)) {
+        const rootProperties = [...properties.values()].filter(property => !property.path);
+        if (source === "metadata-menu" && !isDefinition && !rootProperties.length && typeof global === "string" && global && !names.includes(global)) {
             return this.resolveNames([...names, global], true);
         }
-        const nestedFields = [...fields.values()].filter(field => !!field.path);
-        const defaults = new Map(rootFields.map(field => [field.name, this.defaultValue(field)]));
+        const nestedProperties = [...properties.values()].filter(property => !!property.path);
+        const defaults = new Map(rootProperties.map(property => [property.name, this.defaultValue(property)]));
         return {
             noteTypeNames: names,
-            noteTypeInfo: names.length ? { definedFields: new Set(defaults.keys()), fieldDefaults: defaults, fieldOrder: [...defaults.keys()], fields: rootFields, nestedFields } : null,
+            noteTypeInfo: names.length ? { definedProperties: new Set(defaults.keys()), propertyDefaults: defaults, propertyOrder: [...defaults.keys()], properties: rootProperties, nestedProperties } : null,
             schemaComplete: issues.length === 0,
             issues,
-            protectedFields: new Set([this.getNoteTypeFieldName()]),
+            protectedProperties: new Set([this.getNoteTypePropertyName()]),
         };
     }
 
-    private defaultValue(field: FieldDefinition): unknown {
-        const type = field.type ? field.type[0].toUpperCase() + field.type.slice(1) : "Input";
-        if (this.getSource() !== "fileclass") return getDefaultValueForFieldType(type, !Array.isArray(field.options) ? field.options ?? {} : {}, this.settings.dateFormat);
+    private defaultValue(property: PropertyDefinition): unknown {
+        const type = property.type ? property.type[0].toUpperCase() + property.type.slice(1) : "Input";
+        if (this.getSource() !== "fileclass") return getDefaultValueForPropertyType(type, !Array.isArray(property.options) ? property.options ?? {} : {}, this.settings.dateFormat);
         if (["Object", "JSON", "YAML"].includes(type)) return {};
         if (["Multi", "MultiInput", "CycleDuration", "MultiFile", "MultiMedia", "ObjectList"].includes(type)) return [];
         return "";

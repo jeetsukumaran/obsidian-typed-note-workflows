@@ -1,13 +1,13 @@
 import { App, Modal, Setting } from "obsidian";
-import { FieldDefinition } from "../types";
-import { generateFieldId } from "../utils/fieldUtils";
+import { PropertyDefinition } from "../types";
+import { generatePropertyId } from "../utils/propertyUtils";
 
 // ── Internal data model ────────────────────────────────────────────────────
 
 /**
- * A mutable working copy of one source field, used inside the modal.
+ * A mutable working copy of one source property, used inside the modal.
  */
-interface FieldEntry {
+interface PropertyEntry {
     /** Name from the source (shown as placeholder) */
     readonly sourceName: string;
     /** Editable name; defaults to sourceName */
@@ -15,7 +15,7 @@ interface FieldEntry {
     readonly type: string;
     readonly options: Record<string, unknown>;
     readonly path: string;
-    /** Whether the field is selected for inclusion in the clone */
+    /** Whether the property is selected for inclusion in the clone */
     included: boolean;
     /** Fresh ID assigned at modal-open time; stable for the life of the modal */
     readonly newId: string;
@@ -26,12 +26,12 @@ export interface CloneNoteTypeResult {
     /** The name the user typed for the new note type */
     newName: string;
     /**
-     * Fields to write into the clone, in the order the user left them.
-     * Only includes fields the user kept checked.
+     * Properties to write into the clone, in the order the user left them.
+     * Only includes properties the user kept checked.
      */
-    fields: FieldDefinition[];
-    /** Ordered array of the new field IDs — for `fieldsOrder` in the fileClass */
-    fieldsOrder: string[];
+    properties: PropertyDefinition[];
+    /** Ordered array of the new property IDs — for `fieldsOrder` in the fileClass */
+    propertyOrder: string[];
 }
 
 // ── Modal ──────────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ export interface CloneNoteTypeResult {
  *
  * Presents:
  *  • A name input with live collision-checking against existing note type names.
- *  • A draggable, reorderable field list where each row can be:
+ *  • A draggable, reorderable property list where each row can be:
  *      – included/excluded via checkbox
  *      – renamed via an inline text input
  *      – reordered via drag-and-drop OR ↑/↓ buttons
@@ -51,7 +51,7 @@ export interface CloneNoteTypeResult {
 export class CloneNoteTypeModal extends Modal {
     private sourceName: string;
     private existingNames: string[];
-    private entries: FieldEntry[];
+    private entries: PropertyEntry[];
 
     // live state
     private newName = "";
@@ -61,12 +61,12 @@ export class CloneNoteTypeModal extends Modal {
     // DOM refs for live re-render
     private nameInputEl: HTMLInputElement | null = null;
     private nameErrorEl: HTMLElement | null = null;
-    private fieldListEl: HTMLElement | null = null;
+    private propertyListEl: HTMLElement | null = null;
 
     constructor(
         app: App,
         sourceName: string,
-        sourceFields: FieldDefinition[],
+        sourceProperties: PropertyDefinition[],
         existingNoteTypeNames: string[]
     ) {
         super(app);
@@ -74,15 +74,15 @@ export class CloneNoteTypeModal extends Modal {
         this.existingNames = existingNoteTypeNames.map((n) => n.toLowerCase());
         this.newName = sourceName + "-copy";
 
-        // Build working entries from source fields, assigning fresh IDs
-        this.entries = sourceFields.map((f) => ({
+        // Build working entries from source properties, assigning fresh IDs
+        this.entries = sourceProperties.map((f) => ({
             sourceName: f.name,
             displayName: f.name,
             type: f.type ?? "Input",
             options: (f.options as Record<string, unknown>) ?? {},
             path: ((f as unknown) as Record<string, unknown>).path as string ?? "",
             included: true,
-            newId: generateFieldId(),
+            newId: generatePropertyId(),
         }));
     }
 
@@ -100,7 +100,7 @@ export class CloneNoteTypeModal extends Modal {
         });
 
         this.renderNameSection(contentEl);
-        this.renderFieldSection(contentEl);
+        this.renderPropertySection(contentEl);
         this.renderActions(contentEl);
 
         // Focus the name input and select-all for quick replacement
@@ -116,7 +116,7 @@ export class CloneNoteTypeModal extends Modal {
         this.contentEl.empty();
         this.nameInputEl = null;
         this.nameErrorEl = null;
-        this.fieldListEl = null;
+        this.propertyListEl = null;
 
         if (this.onSubmit) {
             const cb = this.onSubmit;
@@ -170,18 +170,18 @@ export class CloneNoteTypeModal extends Modal {
         this.updateNameError();
     }
 
-    private renderFieldSection(parent: HTMLElement): void {
-        parent.createEl("h3", { text: "Fields" });
+    private renderPropertySection(parent: HTMLElement): void {
+        parent.createEl("h3", { text: "Properties" });
         parent.createEl("p", {
-            text: "Uncheck to omit a field from the clone. Edit the name to rename it. Drag or use ↑/↓ to reorder.",
-            cls: "clone-field-hint",
+            text: "Uncheck to omit a property from the clone. Edit the name to rename it. Drag or use ↑/↓ to reorder.",
+            cls: "clone-property-hint",
         });
 
-        this.fieldListEl = parent.createDiv({ cls: "clone-field-list" });
-        this.renderFieldRows(this.fieldListEl);
+        this.propertyListEl = parent.createDiv({ cls: "clone-property-list" });
+        this.renderPropertyRows(this.propertyListEl);
     }
 
-    private renderFieldRows(container: HTMLElement): void {
+    private renderPropertyRows(container: HTMLElement): void {
         container.empty();
 
         let dragSourceIndex = -1;
@@ -190,10 +190,10 @@ export class CloneNoteTypeModal extends Modal {
             const entry = this.entries[i];
 
             const rowEl = container.createDiv({
-                cls: "mapping-row clone-field-row",
+                cls: "mapping-row clone-property-row",
             });
             rowEl.setAttr("draggable", "true");
-            rowEl.setAttr("aria-label", `Field ${i + 1} of ${this.entries.length}: ${entry.displayName}`);
+            rowEl.setAttr("aria-label", `Property ${i + 1} of ${this.entries.length}: ${entry.displayName}`);
 
             // ── Drag handle ──────────────────────────────────────────────────
             const handle = rowEl.createSpan({
@@ -243,8 +243,8 @@ export class CloneNoteTypeModal extends Modal {
                 const [moved] = this.entries.splice(dragSourceIndex, 1);
                 this.entries.splice(i, 0, moved);
                 dragSourceIndex = -1;
-                // Re-render field rows (container ref is stable)
-                this.renderFieldRows(container);
+                // Re-render property rows (container ref is stable)
+                this.renderPropertyRows(container);
             });
 
             // ── ↑ / ↓ reorder buttons ────────────────────────────────────────
@@ -254,57 +254,57 @@ export class CloneNoteTypeModal extends Modal {
                 cls: "mapping-reorder-btn",
                 text: "↑",
             });
-            upBtn.setAttr("aria-label", "Move field up");
+            upBtn.setAttr("aria-label", "Move property up");
             upBtn.setAttr("title", "Move up");
             if (i === 0) upBtn.setAttr("disabled", "true");
             upBtn.addEventListener("click", (e) => {
                 e.preventDefault();
                 if (i === 0) return;
                 [this.entries[i - 1], this.entries[i]] = [this.entries[i], this.entries[i - 1]];
-                this.renderFieldRows(container);
+                this.renderPropertyRows(container);
             });
 
             const downBtn = reorderGroup.createEl("button", {
                 cls: "mapping-reorder-btn",
                 text: "↓",
             });
-            downBtn.setAttr("aria-label", "Move field down");
+            downBtn.setAttr("aria-label", "Move property down");
             downBtn.setAttr("title", "Move down");
             if (i === this.entries.length - 1) downBtn.setAttr("disabled", "true");
             downBtn.addEventListener("click", (e) => {
                 e.preventDefault();
                 if (i === this.entries.length - 1) return;
                 [this.entries[i], this.entries[i + 1]] = [this.entries[i + 1], this.entries[i]];
-                this.renderFieldRows(container);
+                this.renderPropertyRows(container);
             });
 
             // ── Checkbox ─────────────────────────────────────────────────────
             const checkbox = rowEl.createEl("input", {
-                cls: "clone-field-checkbox",
+                cls: "clone-property-checkbox",
             });
             checkbox.type = "checkbox";
             checkbox.checked = entry.included;
-            checkbox.setAttr("aria-label", `Include field "${entry.displayName}"`);
+            checkbox.setAttr("aria-label", `Include property "${entry.displayName}"`);
             checkbox.addEventListener("change", () => {
                 this.entries[i].included = checkbox.checked;
                 nameInput.disabled = !checkbox.checked;
                 if (!checkbox.checked) {
-                    nameInput.addClass("clone-field-name-input--disabled");
+                    nameInput.addClass("clone-property-name-input--disabled");
                 } else {
-                    nameInput.removeClass("clone-field-name-input--disabled");
+                    nameInput.removeClass("clone-property-name-input--disabled");
                 }
             });
 
             // ── Name input ───────────────────────────────────────────────────
             const nameInput = rowEl.createEl("input", {
-                cls: "clone-field-name-input",
+                cls: "clone-property-name-input",
             });
             nameInput.type = "text";
             nameInput.value = entry.displayName;
             nameInput.placeholder = entry.sourceName;
             nameInput.disabled = !entry.included;
-            if (!entry.included) nameInput.addClass("clone-field-name-input--disabled");
-            nameInput.setAttr("aria-label", `Rename field (source: ${entry.sourceName})`);
+            if (!entry.included) nameInput.addClass("clone-property-name-input--disabled");
+            nameInput.setAttr("aria-label", `Rename property (source: ${entry.sourceName})`);
 
             nameInput.addEventListener("input", () => {
                 const val = nameInput.value.trim();
@@ -319,9 +319,9 @@ export class CloneNoteTypeModal extends Modal {
                 }
             });
 
-            // ── Field type badge ───────────────────────────────────────────────────
+            // ── Property type badge ───────────────────────────────────────────────────
             rowEl.createSpan({
-                cls: "clone-field-type-badge",
+                cls: "clone-property-type-badge",
                 text: entry.type,
             });
         }
@@ -374,7 +374,7 @@ export class CloneNoteTypeModal extends Modal {
         }
         if (!this.entries.some((e) => e.included)) {
             if (this.nameErrorEl) {
-                this.nameErrorEl.textContent = "At least one field must be included.";
+                this.nameErrorEl.textContent = "At least one property must be included.";
                 this.nameErrorEl.removeClass("is-hidden");
             }
             return;
@@ -388,7 +388,7 @@ export class CloneNoteTypeModal extends Modal {
     private buildResult(): CloneNoteTypeResult {
         const included = this.entries.filter((e) => e.included);
 
-        const fields: FieldDefinition[] = included.map((e) => ({
+        const properties: PropertyDefinition[] = included.map((e) => ({
             id: e.newId,
             name: e.displayName,
             type: e.type,
@@ -397,12 +397,12 @@ export class CloneNoteTypeModal extends Modal {
             ...(e.path !== undefined ? { path: e.path } : {}),
         }));
 
-        const fieldsOrder = included.map((e) => e.newId);
+        const propertyOrder = included.map((e) => e.newId);
 
         return {
             newName: this.newName.trim(),
-            fields,
-            fieldsOrder,
+            properties,
+            propertyOrder,
         };
     }
 }

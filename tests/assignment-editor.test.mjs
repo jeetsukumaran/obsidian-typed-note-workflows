@@ -19,10 +19,10 @@ async function until(check) {
 }
 async function open(options = {}) {
     const env = await assignmentHost({ interactiveAssignment: true, source: "fileclass", runtime,
-        options: { updateFileLocation: false, removeFields: "never", ...options.options }, ...options });
+        options: { updateFileLocation: false, removeProperties: "never", ...options.options }, ...options });
     const first = env.open();
-    first.click("Review fields");
-    await until(() => env.modals.at(-1) instanceof env.classes.TypedNoteFieldsModal || env.errors.length);
+    first.click("Review properties");
+    await until(() => env.modals.at(-1) instanceof env.classes.TypedNotePropertiesModal || env.errors.length);
     assert.deepEqual(env.errors, []);
     const modal = env.modals.at(-1);
     await until(() => modal.previewEl.text);
@@ -35,7 +35,7 @@ async function save(modal) {
     await until(() => !modal.saving);
 }
 
-test("assignment editor prefills existing data and supplies typed defaults only for absent fields", async () => {
+test("assignment editor prefills existing data and supplies typed defaults only for absent properties", async () => {
     const original = { fileClass: "old", title: "Old title", summary: "First\nSecond", labels: ["one, two", "three"],
         number: 0, enabled: false, emptyDate: "", day: "2024/05/06", nullable: null, status: "Legacy choice", choices: ["Option B"],
         details: { nested: "Existing nested", hidden: "Keep hidden" },
@@ -110,8 +110,8 @@ test("an incompatible value can be replaced using the schema's typed editor", as
     assert.equal(env.frontmatter.amount, 12.5);
 });
 
-test("disabling missing-field insertion adds only explicitly edited new fields", async () => {
-    const { env, modal, completion } = await open({ options: { updateFileLocation: false, addMissingFields: false, removeFields: "never", sortMode: "none", newFieldsPosition: "prepend" },
+test("disabling missing-property insertion adds only explicitly edited new properties", async () => {
+    const { env, modal, completion } = await open({ options: { updateFileLocation: false, addMissingProperties: false, removeProperties: "never", sortMode: "none", newPropertiesPosition: "prepend" },
         frontmatter: { fileClass: "old", title: "Title", count: null },
         schemas: { old: { fields: [] }, project: { fields: [field("newText"), field("newDate", "Date"), field("count", "Number"), field("newList", "MultiInput")] } },
     });
@@ -122,8 +122,8 @@ test("disabling missing-field insertion adds only explicitly edited new fields",
     assert.equal(Object.keys(env.frontmatter)[0], "newText");
 });
 
-test("edited title and metadata drive relocation and expose destination-bound fields", async () => {
-    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeFields: "all" },
+test("edited title and properties drive relocation and expose destination-bound properties", async () => {
+    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeProperties: "all" },
         settings: { pathMappings: [[".*", "{{ section }}"]] },
         frontmatter: { fileClass: "old", title: "Before", section: "inbox", old: "Remove", details: { owner: "Old owner" } },
         schemas: { old: { fields: [] }, project: { fields: [field("title"), field("section"), field("details", "Object"), field("owner", "Input", { path: "details" })] },
@@ -145,7 +145,7 @@ test("edited title and metadata drive relocation and expose destination-bound fi
 
 test("saved file links preselect candidates and edited links use the final destination", async () => {
     const calls = [], generated = [];
-    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeFields: "never" },
+    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeProperties: "never" },
         frontmatter: { fileClass: "old", title: "Before", related: ["[[refs/one|One alias]]"] },
         extraFiles: { "refs/one.md": "", "refs/two.md": "" },
         schemas: { old: { fields: [] }, project: { fields: [field("title"), field("related", "MultiFile", { options: { baseFile: "refs.base" } })] } },
@@ -161,7 +161,7 @@ test("saved file links preselect candidates and edited links use the final desti
     assert.equal(control(picker, "one").value, true);
     control(picker, "two").change(true);
     click(picker, "Use selected files");
-    await until(() => modal.draft.fields.find(field => field.definition.name === "related").dirty);
+    await until(() => modal.draft.properties.find(field => field.definition.name === "related").dirty);
     control(modal, "title").change("After");
     await save(modal); await completion;
     assert.deepEqual(env.frontmatter.related, ["[[one]]", "[[two]]"]);
@@ -169,8 +169,8 @@ test("saved file links preselect candidates and edited links use the final desti
     assert.deepEqual(calls[0], ["refs.base", undefined, "inbox/20240102T0304--old-name.md"]);
 });
 
-for (const action of ["cancel", "close"]) test(`${action} in the field editor cancels the entire assignment`, async () => {
-    const { env, modal, completion } = await open({ options: { removeFields: "all" } });
+for (const action of ["cancel", "close"]) test(`${action} in the property editor cancels the entire assignment`, async () => {
+    const { env, modal, completion } = await open({ options: { removeProperties: "all" } });
     const original = structuredClone(env.frontmatter);
     control(modal, "title").change("Should not save");
     if (action === "cancel") click(modal, "Cancel"); else modal.close();
@@ -181,7 +181,7 @@ for (const action of ["cancel", "close"]) test(`${action} in the field editor ca
     assert.equal(env.folders.length, 0);
 });
 
-test("external metadata changes while the editor is open prevent both relocation and overwrite", async () => {
+test("external properties changes while the editor is open prevent both relocation and overwrite", async () => {
     const { env, modal, completion } = await open({ options: { updateFileLocation: true } });
     control(modal, "title").change("Draft title");
     env.changeFrontmatter({ ...env.frontmatter, title: "External edit" });
@@ -194,7 +194,7 @@ test("external metadata changes while the editor is open prevent both relocation
     click(modal, "Cancel"); await completion;
 });
 
-test("schema changes cannot silently replace a draft prepared against the old fields", async () => {
+test("schema changes cannot silently replace a draft prepared against the old properties", async () => {
     const schemas = { old: { fields: [] }, project: { fields: [field("title"), field("notes")] } };
     const { env, modal, completion } = await open({ schemas });
     control(modal, "notes").change("Draft notes");
@@ -206,8 +206,8 @@ test("schema changes cannot silently replace a draft prepared against the old fi
     click(modal, "Cancel"); await completion;
 });
 
-test("clearing a retained extra field obeys empty-field removal across later previews and save", async () => {
-    const { env, modal, completion } = await open({ options: { updateFileLocation: false, removeFields: "empty" },
+test("clearing a retained extra property obeys empty-property removal across later previews and save", async () => {
+    const { env, modal, completion } = await open({ options: { updateFileLocation: false, removeProperties: "empty" },
         frontmatter: { fileClass: "old", title: "Title", extra: "Keep until cleared" },
     });
     control(modal, "extra").change("");
@@ -218,12 +218,12 @@ test("clearing a retained extra field obeys empty-field removal across later pre
     assert.equal(env.frontmatter.title, "Another edit");
 });
 
-test("explicit deletion removes legacy properties of every value type even when the policy preserves fields", async () => {
+test("explicit deletion removes legacy properties of every value type even when the policy preserves properties", async () => {
     const legacy = { text: "Old value", list: ["one", "two"], object: { nested: "value" }, number: 0, flag: false, blank: "", nullable: null };
     const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", keep: "Retain", ...legacy } });
     for (const name of Object.keys(legacy)) {
-        const button = fieldButton(modal, name, "Delete field");
-        assert.ok(button, `Legacy field ${name} needs a delete action`);
+        const button = fieldButton(modal, name, "Delete property");
+        assert.ok(button, `Legacy property ${name} needs a delete action`);
         button.click();
         assert.ok(fieldButton(modal, name, "Undo deletion"));
     }
@@ -245,41 +245,41 @@ test("clearing a value retains the property while deleting removes it", async ()
     });
     control(modal, "clearMe").change("");
     fieldButton(modal, "related", "Clear").click();
-    fieldButton(modal, "deleteMe", "Delete field").click();
+    fieldButton(modal, "deleteMe", "Delete property").click();
     await save(modal); await completion;
     assert.equal(env.frontmatter.clearMe, "");
     assert.deepEqual(env.frontmatter.related, []);
     assert.equal(Object.hasOwn(env.frontmatter, "deleteMe"), false);
 });
 
-test("undo deletion restores the field's draft value and removes it from the removal summary", async () => {
+test("undo deletion restores the property's draft value and removes it from the removal summary", async () => {
     const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", legacy: "Original" } });
     control(modal, "legacy").change("Edited before deletion");
-    fieldButton(modal, "legacy", "Delete field").click();
+    fieldButton(modal, "legacy", "Delete property").click();
     await until(() => modal.summaryEl.text.includes("legacy"));
     fieldButton(modal, "legacy", "Undo deletion").click();
     assert.equal(control(modal, "legacy").value, "Edited before deletion");
-    await until(() => modal.summaryEl.text === "No existing fields will be removed.");
+    await until(() => modal.summaryEl.text === "No existing properties will be removed.");
     await save(modal); await completion;
     assert.equal(env.frontmatter.legacy, "Edited before deletion");
     assert.match(env.notices.at(-1), /removed 0/);
 });
 
-test("a deleted legacy JSON field is not validated or restored during a later preview", async () => {
+test("a deleted legacy JSON property is not validated or restored during a later preview", async () => {
     const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", legacy: { old: "value" } } });
     control(modal, "legacy").change("invalid JSON");
     await until(() => modal.previewEl.text.includes("valid JSON"));
-    fieldButton(modal, "legacy", "Delete field").click();
+    fieldButton(modal, "legacy", "Delete property").click();
     control(modal, "title").change("New title");
     await save(modal); await completion;
     assert.equal(Object.hasOwn(env.frontmatter, "legacy"), false);
     assert.equal(env.frontmatter.title, "New title");
 });
 
-for (const action of ["cancel", "close"]) test(`${action} discards pending field deletions`, async () => {
+for (const action of ["cancel", "close"]) test(`${action} discards pending property deletions`, async () => {
     const original = { fileClass: "old", title: "Title", legacy: ["Keep"] };
     const { env, modal, completion } = await open({ frontmatter: original });
-    fieldButton(modal, "legacy", "Delete field").click();
+    fieldButton(modal, "legacy", "Delete property").click();
     if (action === "cancel") click(modal, "Cancel"); else modal.close();
     await completion;
     assert.deepEqual(env.frontmatter, original);
@@ -287,29 +287,29 @@ for (const action of ["cancel", "close"]) test(`${action} discards pending field
     assert.equal(env.renames.length, 0);
 });
 
-test("schema fields, binding tags, and the title needed for renaming cannot be deleted", async () => {
-    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeFields: "never" },
+test("schema properties, binding tags, and the title needed for renaming cannot be deleted", async () => {
+    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeProperties: "never" },
         frontmatter: { fileClass: "old", title: "Title", tags: ["topic"], inherited: "", contextual: "", legacy: "Old" },
         schemas: { old: { fields: [] }, parent: { fields: [field("inherited")] }, project: { extends: "parent", fields: [field("own")] },
             tagged: { tagNames: ["topic"], fields: [field("contextual")] } },
     });
     for (const name of ["title", "fileClass", "tags", "inherited", "own", "contextual"]) {
-        assert.equal(fieldButton(modal, name, "Delete field"), undefined, name);
+        assert.equal(fieldButton(modal, name, "Delete property"), undefined, name);
     }
-    assert.ok(fieldButton(modal, "legacy", "Delete field"));
+    assert.ok(fieldButton(modal, "legacy", "Delete property"));
     click(modal, "Cancel"); await completion;
     assert.equal(env.writes.length, 0);
 });
 
-test("a deleted field required by a new destination must be restored before saving", async () => {
-    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeFields: "never" },
+test("a deleted property required by a new destination must be restored before saving", async () => {
+    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeProperties: "never" },
         settings: { pathMappings: [[".*", "{{ section }}"]] },
         frontmatter: { fileClass: "old", title: "Title", section: "inbox", legacy: "Keep at destination" },
         schemas: { old: { fields: [] }, project: { fields: [field("title"), field("section")] },
             destination: { filesPaths: ["destination"], fields: [field("legacy")] } },
     });
     control(modal, "legacy").change("Edited before deletion");
-    fieldButton(modal, "legacy", "Delete field").click();
+    fieldButton(modal, "legacy", "Delete property").click();
     await until(() => modal.summaryEl.text.includes("legacy"));
     control(modal, "section").change("destination");
     await until(() => modal.previewEl.text.includes("destination/"));
@@ -324,9 +324,9 @@ test("a deleted field required by a new destination must be restored before savi
     assert.match(env.file.path, /^destination\//);
 });
 
-test("external edits still prevent saving pending field deletions", async () => {
+test("external edits still prevent saving pending property deletions", async () => {
     const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", legacy: "Old" } });
-    fieldButton(modal, "legacy", "Delete field").click();
+    fieldButton(modal, "legacy", "Delete property").click();
     env.changeFrontmatter({ ...env.frontmatter, legacy: "Written elsewhere" });
     await save(modal);
     assert.match(modal.errorEl.text, /note changed/);

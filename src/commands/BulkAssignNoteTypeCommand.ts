@@ -1,7 +1,7 @@
 import { App, Notice } from "obsidian";
 import { TypedNoteWorkflowsSettings, NoteTypeAssignmentOptions } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { FrontmatterService } from "../services/FrontmatterService";
+import { NotePropertiesService } from "../services/NotePropertiesService";
 import { BulkAssignNoteTypeModal } from "../modals/BulkAssignNoteTypeModal";
 import {
     BulkAssignPreviewModal,
@@ -15,14 +15,15 @@ export async function bulkAssignNoteType(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService,
-    frontmatterService: FrontmatterService
+    notePropertiesService: NotePropertiesService,
+    directory: string = ""
 ): Promise<void> {
     // ── Step 1: type names ────────────────────────────────────────────────────
     const noteTypeNames = noteTypeService.getAvailableNoteTypeNames();
     if (!noteTypeNames || noteTypeNames.length === 0) return;
 
     // ── Step 2: configuration modal ───────────────────────────────────────────
-    const configModal = new BulkAssignNoteTypeModal(app, settings, noteTypeNames);
+    const configModal = new BulkAssignNoteTypeModal(app, settings, noteTypeNames, { directory });
     const opts = await configModal.openAndGetValue();
     if (!opts) return;
 
@@ -51,11 +52,11 @@ export async function bulkAssignNoteType(
     }
 
     // ── Step 4: build preview entries ─────────────────────────────────────────
-    const noteTypeField = noteTypeService.getNoteTypeFieldName();
+    const noteTypeProperty = noteTypeService.getNoteTypePropertyName();
     const entries: FilePreviewEntry[] = files.map((file) => {
         const fm =
             app.metadataCache.getFileCache(file)?.frontmatter ?? {};
-        const currentNoteType = fm[noteTypeField] as string | undefined;
+        const currentNoteType = fm[noteTypeProperty] as string | undefined;
         return { file, currentNoteType };
     });
 
@@ -81,12 +82,12 @@ export async function bulkAssignNoteType(
         updateFileLocation: opts.runReshelve,
         autoRename: opts.autoRename,
         autoReshelve: true,
-        addMissingFields: opts.runClean,
-        removeFields: opts.runClean ? opts.cleanMode === "strict" ? "all" : "empty" : "never",
+        addMissingProperties: opts.runClean,
+        removeProperties: opts.runClean ? opts.cleanMode === "strict" ? "all" : "empty" : "never",
         sortMode: opts.runSort ? opts.sortMode : "none",
-        newFieldsPosition: "append",
+        newPropertiesPosition: "append",
     };
-    const typedNoteUpdates = new TypedNoteUpdateService(app, settings, noteTypeService, frontmatterService);
+    const typedNoteUpdates = new TypedNoteUpdateService(app, settings, noteTypeService, notePropertiesService);
     for (const file of previewResult.selectedFiles) {
         try {
             const result = await typedNoteUpdates.assignNoteType(file, options);

@@ -1,5 +1,5 @@
 import { App, Modal, Setting } from "obsidian";
-import { TypedNoteField, TypedNoteFieldService, FileCandidate } from "../services/TypedNoteFieldService";
+import { TypedNoteProperty, TypedNotePropertyService, FileCandidate } from "../services/TypedNotePropertyService";
 
 /** FileClass-style candidates, keeping multi-selection in source-view order. */
 export class TypedNoteFilePickerModal extends Modal {
@@ -12,20 +12,20 @@ export class TypedNoteFilePickerModal extends Modal {
     private listEl!: HTMLElement;
     private statusEl!: HTMLElement;
 
-    constructor(app: App, private field: TypedNoteField, private fields: TypedNoteFieldService) {
+    constructor(app: App, private property: TypedNoteProperty, private properties: TypedNotePropertyService) {
         super(app);
-        for (const candidate of field.links) this.selected.set(candidate.file.path, candidate);
+        for (const candidate of property.links) this.selected.set(candidate.file.path, candidate);
     }
 
     onOpen(): void {
         this.modalEl.addClass("tnw-create-modal");
-        this.contentEl.createEl("h2", { text: `Choose ${this.field.definition.name}` });
+        this.contentEl.createEl("h2", { text: `Choose ${this.property.definition.name}` });
         this.statusEl = this.contentEl.createEl("p", { cls: "setting-item-description", attr: { "aria-live": "polite" } });
         new Setting(this.contentEl).setName("Filter files").addText(text => {
             text.inputEl.setAttribute("aria-label", "Filter files");
             text.onChange(value => { this.query = value.toLowerCase(); this.render(); });
         });
-        new Setting(this.contentEl).setName("Show all files").setDesc("Ignore the field's base view for this selection.")
+        new Setting(this.contentEl).setName("Show all files").setDesc("Ignore the property's base view for this selection.")
             .addToggle(toggle => toggle.onChange(value => { void this.load(value); }));
         this.listEl = this.contentEl.createDiv({ cls: "tnw-create-file-list" });
         new Setting(this.contentEl)
@@ -45,7 +45,7 @@ export class TypedNoteFilePickerModal extends Modal {
         const generation = ++this.generation;
         this.statusEl.setText("Loading files…");
         try {
-            const result = await this.fields.candidates(this.field, allFiles);
+            const result = await this.properties.candidates(this.property, allFiles);
             if (generation !== this.generation) return;
             this.items = result.items;
             this.statusEl.setText(result.message);
@@ -66,7 +66,7 @@ export class TypedNoteFilePickerModal extends Modal {
                 this.listEl.createEl("h3", { text: group ?? "No group" });
             }
             const row = new Setting(this.listEl).setName(candidate.display).setDesc(candidate.file.path);
-            if (this.field.kind.startsWith("multi")) {
+            if (this.property.kind.startsWith("multi")) {
                 row.addToggle(toggle => toggle.setValue(this.selected.has(candidate.file.path)).onChange(value => {
                     if (value) this.selected.set(candidate.file.path, candidate);
                     else this.selected.delete(candidate.file.path);

@@ -3,18 +3,18 @@ import test from "node:test";
 import { assignmentHost, original } from "./helpers/assignment-host.mjs";
 
 test("dialog exposes the requested defaults and dependent controls", async () => {
-    const env = await assignmentHost({ settings: { defaultFieldSort: "alphabetical" } });
+    const env = await assignmentHost({ settings: { defaultPropertySort: "alphabetical" } });
     const dialog = env.open();
     assert.equal(dialog.modal.contentEl.children[0].text, "Assign note type");
-    for (const name of ["Update file location", "Auto-rename", "Auto-reshelve", "Add missing fields"]) {
+    for (const name of ["Update file location", "Auto-rename", "Auto-reshelve", "Add missing properties"]) {
         assert.equal(dialog.control(name).value, true);
     }
-    assert.equal(dialog.control("Remove fields outside the new schema").value, "empty");
-    assert.equal(dialog.control("Sort fields").value, "schema");
-    assert.equal(dialog.row("New fields").settingEl.visible, false);
-    dialog.control("Sort fields").change("none");
-    assert.equal(dialog.row("New fields").settingEl.visible, true);
-    assert.equal(dialog.control("New fields").value, "append");
+    assert.equal(dialog.control("Remove properties outside the new schema").value, "empty");
+    assert.equal(dialog.control("Sort properties").value, "schema");
+    assert.equal(dialog.row("New properties").settingEl.visible, false);
+    dialog.control("Sort properties").change("none");
+    assert.equal(dialog.row("New properties").settingEl.visible, true);
+    assert.equal(dialog.control("New properties").value, "append");
     dialog.control("Update file location").change(false);
     assert.equal(dialog.row("Auto-rename").disabled, true);
     assert.equal(dialog.row("Auto-reshelve").disabled, true);
@@ -26,7 +26,7 @@ test("dialog exposes the requested defaults and dependent controls", async () =>
     assert.equal(env.saves.length, 0);
 });
 
-test("default assignment updates metadata, filename, and folder in one action", async () => {
+test("default assignment updates properties, filename, and folder in one action", async () => {
     const env = await assignmentHost({ cachedFrontmatter: { fileClass: "stale", title: "Wrong title" } });
     await env.assign();
     assert.equal(env.file.path, "content/project/20240102T0304--Current title.md");
@@ -40,30 +40,30 @@ test("default assignment updates metadata, filename, and folder in one action", 
     assert.ok((await env.app.vault.read(env.file)).endsWith(env.body));
 });
 
-for (const removeFields of ["empty", "all", "never"]) {
-    for (const addMissingFields of [true, false]) {
+for (const removeProperties of ["empty", "all", "never"]) {
+    for (const addMissingProperties of [true, false]) {
         for (const order of ["schema", "alphabetical", "append", "prepend"]) {
-            test(`${removeFields} removal, add=${addMissingFields}, order=${order}`, async () => {
+            test(`${removeProperties} removal, add=${addMissingProperties}, order=${order}`, async () => {
                 const env = await assignmentHost({ options: {
-                    updateFileLocation: false, removeFields, addMissingFields,
+                    updateFileLocation: false, removeProperties, addMissingProperties,
                     sortMode: ["append", "prepend"].includes(order) ? "none" : order,
-                    newFieldsPosition: order === "prepend" ? "prepend" : "append",
+                    newPropertiesPosition: order === "prepend" ? "prepend" : "append",
                 } });
                 await env.assign();
                 assert.equal(env.errors.length, 0);
                 assert.equal(env.frontmatter.fileClass, "project");
                 assert.equal(env.frontmatter.title, original.title);
-                assert.equal(env.frontmatter.shared, null, "present empty schema fields are preserved");
-                const removed = removeFields === "all"
+                assert.equal(env.frontmatter.shared, null, "present empty schema properties are preserved");
+                const removed = removeProperties === "all"
                     ? ["oldValue", "blank", "zero", "falseValue", "emptyList", "nested"]
-                    : removeFields === "empty" ? ["blank", "emptyList"] : [];
+                    : removeProperties === "empty" ? ["blank", "emptyList"] : [];
                 const existingKeys = Object.keys(original).filter(key => !removed.includes(key));
                 for (const key of removed) assert.equal(Object.hasOwn(env.frontmatter, key), false);
                 for (const key of existingKeys.filter(key => key !== "fileClass")) {
                     assert.deepEqual(env.frontmatter[key], original[key]);
                 }
-                const addedKeys = addMissingFields ? ["zeta", "alpha"] : [];
-                if (addMissingFields) {
+                const addedKeys = addMissingProperties ? ["zeta", "alpha"] : [];
+                if (addMissingProperties) {
                     assert.equal(env.frontmatter.zeta, false);
                     assert.equal(env.frontmatter.alpha, "");
                     assert.equal(Object.hasOwn(env.frontmatter, "global"), false);
@@ -75,7 +75,7 @@ for (const removeFields of ["empty", "all", "never"]) {
                 if (order === "prepend") assert.deepEqual(keys, [...addedKeys, ...existingKeys]);
                 if (order === "alphabetical") assert.deepEqual(keys, [...existingKeys, ...addedKeys].sort());
                 if (order === "schema") {
-                    const schemaKeys = addMissingFields ? ["title", "zeta", "shared", "alpha"] : ["title", "shared"];
+                    const schemaKeys = addMissingProperties ? ["title", "zeta", "shared", "alpha"] : ["title", "shared"];
                     assert.deepEqual(keys, [...schemaKeys, ...existingKeys.filter(key => !schemaKeys.includes(key)).sort()]);
                 }
                 assert.equal(env.file.path, "inbox/20240102T0304--old-name.md");
@@ -106,42 +106,42 @@ test("all submitted choices survive saving and plugin reload", async () => {
     dialog.control("Auto-rename").change(false);
     dialog.control("Auto-reshelve").change(false);
     dialog.control("Update file location").change(false);
-    dialog.control("Add missing fields").change(false);
-    dialog.control("Remove fields outside the new schema").change("never");
-    dialog.control("Sort fields").change("none");
-    dialog.control("New fields").change("prepend");
-    dialog.click("Review fields");
+    dialog.control("Add missing properties").change(false);
+    dialog.control("Remove properties outside the new schema").change("never");
+    dialog.control("Sort properties").change("none");
+    dialog.control("New properties").change("prepend");
+    dialog.click("Review properties");
     await dialog.completion;
     const expected = {
         targetNoteType: "old", updateFileLocation: false, autoRename: false, autoReshelve: false,
-        addMissingFields: false, removeFields: "never", sortMode: "none", newFieldsPosition: "prepend",
+        addMissingProperties: false, removeProperties: "never", sortMode: "none", newPropertiesPosition: "prepend",
     };
     assert.deepEqual(env.saved.noteTypeAssignment, expected);
     await env.reload();
     assert.deepEqual(env.plugin.settings.noteTypeAssignment, expected);
     const reopened = env.open();
     assert.equal(reopened.control("New note type").value, "old");
-    assert.equal(reopened.control("New fields").value, "prepend");
-    assert.equal(reopened.row("New fields").settingEl.visible, true);
+    assert.equal(reopened.control("New properties").value, "prepend");
+    assert.equal(reopened.row("New properties").settingEl.visible, true);
     assert.equal(reopened.row("Auto-rename").disabled, true);
     reopened.click("Cancel");
     await reopened.completion;
 });
 
 test("partial settings receive independent assignment defaults without sharing mutable objects", async () => {
-    const env = await assignmentHost({ settings: { noteTypeAssignment: undefined, fields: { noteType: "kind" } } });
+    const env = await assignmentHost({ settings: { noteTypeAssignment: undefined, propertyNames: { noteType: "kind" } } });
     const other = await assignmentHost();
-    assert.equal(env.plugin.settings.noteTypeAssignment.removeFields, "empty");
-    env.plugin.settings.noteTypeAssignment.removeFields = "all";
-    assert.equal(other.plugin.settings.noteTypeAssignment.removeFields, "empty");
-    assert.equal(env.plugin.settings.fields.noteType, "kind");
+    assert.equal(env.plugin.settings.noteTypeAssignment.removeProperties, "empty");
+    env.plugin.settings.noteTypeAssignment.removeProperties = "all";
+    assert.equal(other.plugin.settings.noteTypeAssignment.removeProperties, "empty");
+    assert.equal(env.plugin.settings.propertyNames.noteType, "kind");
 });
 
 test("cancel discards dialog edits and leaves remembered settings unchanged", async () => {
     const env = await assignmentHost();
     const before = globalThis.structuredClone(env.plugin.settings);
     const dialog = env.open();
-    dialog.control("Remove fields outside the new schema").change("all");
+    dialog.control("Remove properties outside the new schema").change("all");
     dialog.modal.close();
     await dialog.completion;
     assert.deepEqual(env.plugin.settings, before);
@@ -159,8 +159,8 @@ test("a removed remembered type falls back to the current available type", async
 test("custom note type aliases are assigned and protected from removal", async () => {
     const env = await assignmentHost({
         frontmatter: { kind: "old", title: "Keep title" },
-        settings: { fields: { noteType: "kind", title: "title" } },
-        options: { removeFields: "all", updateFileLocation: false },
+        settings: { propertyNames: { noteType: "kind", title: "title" } },
+        options: { removeProperties: "all", updateFileLocation: false },
     });
     await env.assign();
     assert.equal(env.frontmatter.kind, "project");
@@ -171,8 +171,8 @@ test("strict removal still renames using the current custom title and date prope
     const env = await assignmentHost({
         frontmatter: { fileClass: "old", heading: "Current custom title", created: "2020-02-03T04:05:00", section: "work" },
         schemas: { old: { fields: [] }, project: { fields: [] } },
-        settings: { fields: { title: "heading" }, pathMappings: [["^(.*)$", "{{ section }}/$1"]] },
-        options: { removeFields: "all" },
+        settings: { propertyNames: { title: "heading" }, pathMappings: [["^(.*)$", "{{ section }}/$1"]] },
+        options: { removeProperties: "all" },
     });
     await env.assign();
     assert.equal(env.file.path, "work/project/20200203T0405--Current custom title.md");
@@ -202,25 +202,25 @@ test("reshelving preserves Quarto extensions and rename-only keeps root notes at
     assert.equal(root.file.path, "20240102T0304--Current title.md");
 });
 
-test("a new discriminator obeys prepend/append even with optional fields disabled", async () => {
-    for (const newFieldsPosition of ["prepend", "append"]) {
+test("a new discriminator obeys prepend/append even with optional properties disabled", async () => {
+    for (const newPropertiesPosition of ["prepend", "append"]) {
         const env = await assignmentHost({ frontmatter: { title: "Untyped" }, options: {
-            updateFileLocation: false, addMissingFields: false, sortMode: "none", newFieldsPosition,
+            updateFileLocation: false, addMissingProperties: false, sortMode: "none", newPropertiesPosition,
         } });
         await env.assign();
-        assert.deepEqual(Object.keys(env.frontmatter), newFieldsPosition === "prepend" ? ["fileClass", "title"] : ["title", "fileClass"]);
+        assert.deepEqual(Object.keys(env.frontmatter), newPropertiesPosition === "prepend" ? ["fileClass", "title"] : ["title", "fileClass"]);
     }
 });
 
-test("reads empty, absent, CRLF, BOM, and alternative-delimiter frontmatter", async () => {
+test("reads empty, absent, CRLF, BOM, and alternative-delimiter properties", async () => {
     for (const rawContent of ["Body only", "---\n---\nBody", "\uFEFF---\r\n{}\r\n---\r\nBody", "---\n{}\n...\nBody"]) {
-        const env = await assignmentHost({ frontmatter: {}, rawContent, options: { updateFileLocation: false, addMissingFields: false } });
+        const env = await assignmentHost({ frontmatter: {}, rawContent, options: { updateFileLocation: false, addMissingProperties: false } });
         await env.assign();
         assert.deepEqual(env.frontmatter, { fileClass: "project" });
     }
 });
 
-test("rejects malformed or non-mapping frontmatter without writing", async () => {
+test("rejects malformed or non-mapping properties without writing", async () => {
     for (const rawContent of ["---\n{}", "---\ninvalid: [\n---", "---\n[]\n---", "---\n42\n---"]) {
         const env = await assignmentHost({ rawContent });
         await env.assign();
@@ -230,13 +230,13 @@ test("rejects malformed or non-mapping frontmatter without writing", async () =>
 });
 
 test("unreadable target schemas prevent assignment and deletion", async () => {
-    const env = await assignmentHost({ schemas: { project: null }, options: { removeFields: "all" } });
+    const env = await assignmentHost({ schemas: { project: null }, options: { removeProperties: "all" } });
     await env.assign();
     assert.deepEqual(env.frontmatter, original);
-    assert.match(env.notices.at(-1), /No field schema available/);
+    assert.match(env.notices.at(-1), /No property schema available/);
 });
 
-test("collisions leave both the note path and metadata unchanged", async () => {
+test("collisions leave both the note path and properties unchanged", async () => {
     const env = await assignmentHost({ collision: "content/project/20240102T0304--Current title.md" });
     await env.assign();
     assert.deepEqual(env.frontmatter, original);
@@ -246,7 +246,7 @@ test("collisions leave both the note path and metadata unchanged", async () => {
 });
 
 for (const failure of ["read", "save", "folder", "write"]) {
-    test(`${failure} failure does not change metadata or move the note`, async () => {
+    test(`${failure} failure does not change properties or move the note`, async () => {
         const env = await assignmentHost({ failure });
         await env.assign();
         assert.deepEqual(env.frontmatter, original);
@@ -257,7 +257,7 @@ for (const failure of ["read", "save", "folder", "write"]) {
     });
 }
 
-test("rename failure leaves all metadata untouched", async () => {
+test("rename failure leaves all properties untouched", async () => {
     const env = await assignmentHost({ failure: "rename" });
     await env.assign();
     assert.deepEqual(env.frontmatter, original);
@@ -265,7 +265,7 @@ test("rename failure leaves all metadata untouched", async () => {
     assert.match(env.notices.at(-1), /Could not assign note type: Rename failed/);
 });
 
-test("concurrent metadata edits are preserved and invalidate the prepared assignment", async () => {
+test("concurrent properties edits are preserved and invalidate the prepared assignment", async () => {
     const env = await assignmentHost({ beforeUpdate: fm => ({ ...fm, title: "Concurrent edit" }) });
     await env.assign();
     assert.equal(env.frontmatter.title, "Concurrent edit");

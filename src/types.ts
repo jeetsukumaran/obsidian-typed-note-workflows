@@ -10,8 +10,8 @@ export interface TypedNoteWorkflowsSettings {
     noteTypesPath: string | null;
     /** Standalone schema folder when no explicit path is set. */
     noteTypesPathFallback: string;
-    /** Frontmatter field names */
-    fields: FieldNames;
+    /** Configured property names */
+    propertyNames: PropertyNames;
     /** Wrap around when navigating */
     wrapAround: boolean;
     /** Maximum title length for filenames */
@@ -24,12 +24,12 @@ export interface TypedNoteWorkflowsSettings {
      * Templates use LiquidJS syntax. `{{ date }}` expands to the YYYYMMDDTHHmm prefix.
      * Examples: "{{ date }}--{{ title }}", "@{{ title }}" */
     filenameMappings: [string, string][];
-    /** Frontmatter properties to look up for date prefix (tried in order, falls back to file ctime) */
+    /** Properties to look up for date prefix (tried in order, falls back to file ctime) */
     titlePrefixDateProperties: string[];
     /** Default date format */
     dateFormat: string;
-    /** Default field sort mode for frontmatter */
-    defaultFieldSort: "schema" | "alphabetical";
+    /** Default property sort mode for properties */
+    defaultPropertySort: "schema" | "alphabetical";
     /** Sort direction for typed note lists (files matching a note type) */
     typedNoteSortDirection: "asc" | "desc";
     /** Default directory template for new typed note catalogs.
@@ -38,12 +38,12 @@ export interface TypedNoteWorkflowsSettings {
     /** Default filename template for new typed note catalogs.
      *  Use {{ note-type }} in LiquidJS syntax as a placeholder for the note type name. */
     catalogFilename: string;
-    /** Whether to register sentence-case displayNames for all schema fields by default */
+    /** Whether to register sentence-case displayNames for all schema properties by default */
     catalogRemapDisplayNames: boolean;
     /** Configuration for the auto-appended file.ctime column */
-    catalogCtimeField: CatalogTimestampField;
+    catalogCtimeProperty: CatalogTimestampProperty;
     /** Configuration for the auto-appended file.mtime column */
-    catalogMtimeField: CatalogTimestampField;
+    catalogMtimeProperty: CatalogTimestampProperty;
     /** Last submitted options for assigning a note to a different note type. */
     noteTypeAssignment: NoteTypeAssignmentOptions;
 }
@@ -54,16 +54,16 @@ export interface NoteTypeAssignmentOptions {
     updateFileLocation: boolean;
     autoRename: boolean;
     autoReshelve: boolean;
-    addMissingFields: boolean;
-    removeFields: "empty" | "all" | "never";
+    addMissingProperties: boolean;
+    removeProperties: "empty" | "all" | "never";
     sortMode: "schema" | "alphabetical" | "none";
-    newFieldsPosition: "prepend" | "append";
+    newPropertiesPosition: "prepend" | "append";
 }
 
 /**
  * Configuration for an auto-appended file timestamp column in a catalog.
  */
-export interface CatalogTimestampField {
+export interface CatalogTimestampProperty {
     /** Whether the column is included in generated catalogs */
     enabled: boolean;
     /** Display name shown as the column header */
@@ -71,84 +71,84 @@ export interface CatalogTimestampField {
 }
 
 /**
- * Field name configuration
+ * Property name configuration
  */
-export interface FieldNames {
+export interface PropertyNames {
     noteType: string;
     title: string;
 }
 
 /**
- * Cleanup options for frontmatter cleaning
+ * Cleanup options for property cleaning
  */
 export interface CleanupOptions {
-    /** Keep fields defined in schema even if empty */
-    preserveDefinedFields: boolean;
-    /** Delete fields not in schema (even if they have values) */
-    removeUndefinedFields: boolean;
-    /** False for sorting alone; otherwise remove empty unknown fields when the schema is complete. */
-    removeEmptyUndefinedFields?: boolean;
-    /** Add missing fields from schema with defaults */
-    addMissingFields: boolean;
-    /** Sort fields: "schema" for note type definition order, "alphabetical" for A-Z, "none" to skip sorting */
+    /** Keep properties defined in schema even if empty */
+    preserveDefinedProperties: boolean;
+    /** Delete properties not in schema (even if they have values) */
+    removeUndefinedProperties: boolean;
+    /** False for sorting alone; otherwise remove empty unknown properties when the schema is complete. */
+    removeEmptyUndefinedProperties?: boolean;
+    /** Add missing properties from schema with defaults */
+    addMissingProperties: boolean;
+    /** Sort properties: "schema" for note type definition order, "alphabetical" for A-Z, "none" to skip sorting */
     sortMode: "schema" | "alphabetical" | "none";
 }
 
-/** Placement of missing fields, or sort order for the entire frontmatter. */
-export type MissingFrontmatterMode = "alphabetical" | "schema" | "append" | "prepend";
+/** Placement of missing properties, or sort order for the full set of properties. */
+export type MissingPropertiesMode = "alphabetical" | "schema" | "append" | "prepend";
 
 /**
- * Resolved root fields from fileClass definitions.
+ * Resolved root properties from fileClass definitions.
  */
-export interface NoteTypeFieldInfo {
-    /** Set of field names defined in the note type */
-    definedFields: Set<string>;
-    /** Map of field names to their default values */
-    fieldDefaults: Map<string, unknown>;
-    /** Ordered list of field names */
-    fieldOrder: string[];
-    /** Root definitions in effective order, including inherited fields. */
-    fields: FieldDefinition[];
+export interface NoteTypePropertyInfo {
+    /** Set of property names defined in the note type */
+    definedProperties: Set<string>;
+    /** Map of property names to their default values */
+    propertyDefaults: Map<string, unknown>;
+    /** Ordered list of property names */
+    propertyOrder: string[];
+    /** Root definitions in effective order, including inherited properties. */
+    properties: PropertyDefinition[];
     /** Nested definitions retain their parent ID paths; never root properties. */
-    nestedFields: FieldDefinition[];
+    nestedProperties: PropertyDefinition[];
 }
 
 /** A complete schema is required before removing any unknown property. */
 export interface SchemaResolution {
-    noteTypeInfo: NoteTypeFieldInfo | null;
+    noteTypeInfo: NoteTypePropertyInfo | null;
     noteTypeNames: string[];
     schemaComplete: boolean;
     issues: string[];
-    protectedFields: Set<string>;
+    protectedProperties: Set<string>;
 }
 
 /**
- * Metadata Menu field definition structure
+ * Metadata Menu property definition structure
  */
-export interface FieldDefinition {
+export interface PropertyDefinition {
     id?: string;
     name: string;
     type: string;
     options?: Record<string, unknown> | unknown[];
-    /** Parent field IDs, separated by four underscores; absent/empty at root. */
+    /** Parent property IDs, separated by four underscores; absent/empty at root. */
     path?: string;
 }
 
 /**
- * Note type definition frontmatter structure
+ * Note type definition properties structure
  */
-export interface NoteTypeDefinitionFrontmatter {
-    fields?: FieldDefinition[];
+export interface NoteTypeDefinitionProperties {
+    fields?: PropertyDefinition[];
     fieldsOrder?: string[];
     [key: string]: unknown;
 }
 
 /**
- * Active file with metadata
+ * Active file with properties
  */
-export interface ActiveFileWithMeta {
+export interface ActiveFileWithProperties {
     file: TFile;
-    frontmatter: Record<string, unknown>;
+    properties: Record<string, unknown>;
 }
 
 /**
@@ -179,7 +179,7 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
     schemaSource: "auto",
     noteTypesPath: null,
     noteTypesPathFallback: "system/schema/note-types",
-    fields: {
+    propertyNames: {
         noteType: "",
         title: "title",
     },
@@ -195,22 +195,22 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
         "date",
     ],
     dateFormat: "YYYY-MM-DDTHH:mm",
-    defaultFieldSort: "schema",
+    defaultPropertySort: "schema",
     typedNoteSortDirection: "desc",
     catalogDir: "",
     catalogFilename: "{{ note-type }}.base",
     catalogRemapDisplayNames: true,
-    catalogCtimeField: { enabled: true, displayName: "Date file created" },
-    catalogMtimeField: { enabled: true, displayName: "Date file modified" },
+    catalogCtimeProperty: { enabled: true, displayName: "Date file created" },
+    catalogMtimeProperty: { enabled: true, displayName: "Date file modified" },
     noteTypeAssignment: {
         targetNoteType: "",
         updateFileLocation: true,
         autoRename: true,
         autoReshelve: true,
-        addMissingFields: true,
-        removeFields: "empty",
+        addMissingProperties: true,
+        removeProperties: "empty",
         sortMode: "schema",
-        newFieldsPosition: "append",
+        newPropertiesPosition: "append",
     },
 };
 
@@ -218,8 +218,8 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
  * Default cleanup options
  */
 export const DEFAULT_CLEANUP_OPTIONS: CleanupOptions = {
-    preserveDefinedFields: true,
-    removeUndefinedFields: false,
-    addMissingFields: true,
+    preserveDefinedProperties: true,
+    removeUndefinedProperties: false,
+    addMissingProperties: true,
     sortMode: "schema",
 };

@@ -1,4 +1,4 @@
-import { FieldDefinition, NoteTypeDefinitionFrontmatter } from "../types";
+import { PropertyDefinition, NoteTypeDefinitionProperties } from "../types";
 
 /** Strings used by fileClass names, exclusions, tags, and legacy list encodings. */
 export function stringList(value: unknown): string[] {
@@ -9,19 +9,19 @@ export function stringList(value: unknown): string[] {
 }
 
 export interface ResolvedDefinition {
-    fields: FieldDefinition[];
-    nestedFields: FieldDefinition[];
+    properties: PropertyDefinition[];
+    nestedProperties: PropertyDefinition[];
     issues: string[];
 }
 
-/** Resolve root fields without promoting nested children into note properties. */
+/** Resolve root properties without promoting nested children into note properties. */
 export function resolveDefinition(
     name: string,
-    read: (name: string) => NoteTypeDefinitionFrontmatter | null,
+    read: (name: string) => NoteTypeDefinitionProperties | null,
     metadataMenu: boolean
 ): ResolvedDefinition {
     const issues: string[] = [];
-    const chain: { name: string; fields: FieldDefinition[]; excluded: Set<string> }[] = [];
+    const chain: { name: string; properties: PropertyDefinition[]; excluded: Set<string> }[] = [];
     const seen = new Set<string>();
     const excluded = new Set<string>();
     let current = name;
@@ -30,25 +30,25 @@ export function resolveDefinition(
         if (seen.has(current)) { issues.push(`Inheritance cycle at "${current}"`); break; }
         seen.add(current);
         const fm = read(current);
-        if (!fm) { issues.push(`No field schema available for note type "${current}"`); break; }
+        if (!fm) { issues.push(`No property schema available for note type "${current}"`); break; }
         if (!chain.length) {
             order = stringList(fm.fieldsOrder);
             stringList(fm.excludes).forEach(key => excluded.add(key));
         }
-        const fields: FieldDefinition[] = [];
+        const properties: PropertyDefinition[] = [];
         if (fm.fields !== undefined && !Array.isArray(fm.fields)) {
-            issues.push(`Invalid fields in note type "${current}"`);
+            issues.push(`Invalid properties in note type "${current}"`);
         } else {
-            for (const field of fm.fields ?? []) {
-                if (!field || typeof field.name !== "string" || !field.name ||
-                    (field.path !== undefined && typeof field.path !== "string")) {
-                    issues.push(`Invalid field in note type "${current}"`);
+            for (const property of fm.fields ?? []) {
+                if (!property || typeof property.name !== "string" || !property.name ||
+                    (property.path !== undefined && typeof property.path !== "string")) {
+                    issues.push(`Invalid property in note type "${current}"`);
                 } else {
-                    fields.push({ ...field, type: typeof field.type === "string" ? field.type : "Input" });
+                    properties.push({ ...property, type: typeof property.type === "string" ? property.type : "Input" });
                 }
             }
         }
-        chain.push({ name: current, fields, excluded: new Set(excluded) });
+        chain.push({ name: current, properties, excluded: new Set(excluded) });
         stringList(fm.excludes).forEach(key => excluded.add(key));
         if (fm.extends != null && typeof fm.extends !== "string") {
             issues.push(`Invalid parent of note type "${current}"`);
@@ -56,36 +56,36 @@ export function resolveDefinition(
         }
         current = typeof fm.extends === "string" ? fm.extends.trim() : "";
     }
-    const merged = new Map<string, FieldDefinition>();
+    const merged = new Map<string, PropertyDefinition>();
     for (const entry of metadataMenu ? chain : [...chain].reverse()) {
-        for (const field of entry.fields) {
-            const key = JSON.stringify([field.path ?? "", field.name]);
-            if (!entry.excluded.has(field.name) && (!metadataMenu || !merged.has(key))) {
-                merged.set(key, field);
+        for (const property of entry.properties) {
+            const key = JSON.stringify([property.path ?? "", property.name]);
+            if (!entry.excluded.has(property.name) && (!metadataMenu || !merged.has(key))) {
+                merged.set(key, property);
             }
         }
     }
     const all = [...merged.values()];
     return {
-        fields: orderFields(all.filter(field => !field.path), order),
-        nestedFields: all.filter(field => !!field.path),
+        properties: orderProperties(all.filter(property => !property.path), order),
+        nestedProperties: all.filter(property => !!property.path),
         issues,
     };
 }
 
 /** Accept FileClass names and legacy Metadata Menu IDs; retain unnamed neighbours. */
-function orderFields(fields: FieldDefinition[], order: string[]): FieldDefinition[] {
-    const names = new Set(fields.map(field => field.name));
+function orderProperties(properties: PropertyDefinition[], order: string[]): PropertyDefinition[] {
+    const names = new Set(properties.map(property => property.name));
     const ranks = new Map<string, number>();
     for (const entry of order) {
-        const name = names.has(entry) ? entry : fields.find(field => field.id === entry)?.name;
+        const name = names.has(entry) ? entry : properties.find(property => property.id === entry)?.name;
         if (name && !ranks.has(name)) ranks.set(name, ranks.size);
     }
     let rank = -1;
     let tie = 0;
-    return fields.map(field => {
-        const known = ranks.get(field.name);
+    return properties.map(property => {
+        const known = ranks.get(property.name);
         if (known !== undefined) { rank = known; tie = 0; } else { tie++; }
-        return { field, rank, tie };
-    }).sort((a, b) => a.rank - b.rank || a.tie - b.tie).map(entry => entry.field);
+        return { property, rank, tie };
+    }).sort((a, b) => a.rank - b.rank || a.tie - b.tie).map(entry => entry.property);
 }

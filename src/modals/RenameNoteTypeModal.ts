@@ -65,7 +65,7 @@ export class RenameNoteTypeModal extends Modal {
         this.status.setText("Scanning the vault and updating note type references…");
         try {
             const result = await this.service.rename(this.oldName, this.newName);
-            new Notice(`Renamed note type "${this.oldName}" to "${this.newName.trim()}". Updated metadata in ${result.filesUpdated} files.`);
+            new Notice(`Renamed note type "${this.oldName}" to "${this.newName.trim()}". Updated properties in ${result.filesUpdated} files.`);
             this.busy = false;
             this.close();
         } catch (error) {

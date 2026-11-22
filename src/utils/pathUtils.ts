@@ -13,7 +13,7 @@ const DATE_PREFIX_REGEX = /^(\d{8}T\d{4})--/;
  * Options:
  *   strictVariables: false → undefined context keys resolve to '' rather than
  *                            throwing, which is the right behaviour for optional
- *                            frontmatter fields.
+ *                            properties.
  *   strictFilters:   false → unknown filter names are silently ignored so a
  *                            mis-typed filter in user settings doesn't crash the
  *                            plugin.
@@ -68,7 +68,7 @@ export type TemplateContext = Record<string, unknown>;
  *   {% if archived %}archived/{% else %}live/{% endif %}{{ date }}--{{ title }}
  *
  * The `date` key is reserved and pre-populated with the YYYYMMDDTHHmm prefix.
- * All other keys are drawn from the note's frontmatter.
+ * All other keys are drawn from the note's properties.
  *
  * See https://liquidjs.com/tutorials/intro-to-liquid.html for full syntax.
  */
@@ -84,7 +84,7 @@ export async function expandTemplate(template: string, ctx: TemplateContext): Pr
  *
  * Each mapping is `[regexPattern, liquidTemplate]`.  Regex capture groups are
  * expanded first (`$1`, `$2`, …), then the result is processed as a LiquidJS
- * template with the full frontmatter context.
+ * template with the full properties context.
  */
 export async function getDestinationFolder(
     noteTypeValue: string | null | undefined,
@@ -167,11 +167,11 @@ export async function buildFilenameFromPattern(
  * Compute full file path info for a new or existing typed note.
  *
  * @param settings             Plugin settings
- * @param noteTypeValue        Note type frontmatter value
+ * @param noteTypeValue        Note type property value
  * @param title                Note title
  * @param existingDatePrefix   Date prefix extracted from the existing filename (reshelve)
  * @param ctime                File creation timestamp in ms (reshelve fallback)
- * @param frontmatter          Full frontmatter record — all fields available in templates
+ * @param properties          Full properties record — all properties available in templates
  */
 export async function computeFilePath(
     settings: TypedNoteWorkflowsSettings,
@@ -179,12 +179,12 @@ export async function computeFilePath(
     title: string | null | undefined,
     existingDatePrefix?: string | null,
     ctime?: number,
-    frontmatter: Record<string, unknown> = {},
+    properties: Record<string, unknown> = {},
     overrides: FilePathOverrides = {}
 ): Promise<FilePathInfo> {
     // Preserve native JS types so that LiquidJS truthiness aligns with YAML
     // booleans (boolean false → falsy, nil → falsy, everything else → truthy).
-    const ctx: TemplateContext = { ...frontmatter };
+    const ctx: TemplateContext = { ...properties };
     if (title != null) ctx["title"] = title;
 
     const folder = overrides.folder ?? (await getDestinationFolder(noteTypeValue, settings.pathMappings, ctx)) ?? "";
@@ -211,19 +211,19 @@ export async function computeFilePath(
 export async function computeExistingFilePath(
     file: TFile,
     settings: TypedNoteWorkflowsSettings,
-    noteTypeField: string,
-    frontmatter: Record<string, unknown>,
+    noteTypeProperty: string,
+    properties: Record<string, unknown>,
     autoRename: boolean = true,
     autoReshelve: boolean = true
 ): Promise<FilePathInfo> {
-    const frontmatterDate = resolveDateFromFrontmatter(frontmatter, settings.titlePrefixDateProperties);
+    const propertiesDate = resolveDateFromProperties(properties, settings.titlePrefixDateProperties);
     return computeFilePath(
         settings,
-        frontmatter[noteTypeField] as string | undefined,
-        frontmatter[settings.fields.title] as string | undefined,
-        frontmatterDate !== null ? null : extractDatePrefix(file.basename),
-        frontmatterDate ?? file.stat.ctime,
-        frontmatter,
+        properties[noteTypeProperty] as string | undefined,
+        properties[settings.propertyNames.title] as string | undefined,
+        propertiesDate !== null ? null : extractDatePrefix(file.basename),
+        propertiesDate ?? file.stat.ctime,
+        properties,
         {
             folder: autoReshelve ? undefined : file.path.slice(0, Math.max(0, file.path.lastIndexOf("/"))),
             basename: autoRename ? undefined : file.basename,
@@ -233,12 +233,12 @@ export async function computeExistingFilePath(
 }
 
 /** Resolve the first valid date using the configured property precedence. */
-function resolveDateFromFrontmatter(
-    frontmatter: Record<string, unknown>,
+function resolveDateFromProperties(
+    properties: Record<string, unknown>,
     propertyNames: string[]
 ): number | null {
     for (const prop of propertyNames) {
-        const value = frontmatter[prop];
+        const value = properties[prop];
         if (value instanceof Date) {
             const timestamp = value.getTime();
             if (!isNaN(timestamp)) return timestamp;

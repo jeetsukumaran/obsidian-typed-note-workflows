@@ -1,20 +1,20 @@
 import { Plugin, Menu, MenuItem, TAbstractFile, TFile, TFolder } from "obsidian";
 import { TypedNoteWorkflowsSettings, DEFAULT_SETTINGS } from "./types";
 import { NoteTypeService } from "./services/NoteTypeService";
-import { FrontmatterService } from "./services/FrontmatterService";
+import { NotePropertiesService } from "./services/NotePropertiesService";
 import { TypedNoteWorkflowsSettingTab } from "./SettingsTab";
 import {
     createNewTypedNote,
     navigateNext,
     navigatePrevious,
     openTypedNote,
-    sortFrontmatter,
-    sortFrontmatterSchema,
-    sortFrontmatterAlphabetical,
-    insertMissingFrontmatter,
-    cleanFrontmatterInteractive,
-    cleanFrontmatterStandard,
-    cleanFrontmatterStrict,
+    sortProperties,
+    sortPropertiesSchema,
+    sortPropertiesAlphabetical,
+    insertMissingProperties,
+    cleanPropertiesInteractive,
+    cleanPropertiesStandard,
+    cleanPropertiesStrict,
     reshelveTypedNote,
     renameTypedNoteFile,
     bulkRenameTypedNoteFiles,
@@ -23,22 +23,29 @@ import {
     createTypedNoteCatalog,
     cloneNoteType,
     renameNoteType,
-    copyFieldsFrom,
+    copyPropertiesFrom,
     bulkAssignNoteType,
     assignNoteType,
 } from "./commands";
 
+interface NoteCommand {
+    id: string;
+    name: string;
+    icon: string;
+    callback: (file?: TFile) => Promise<void>;
+}
+
 export default class TypedNoteWorkflowsPlugin extends Plugin {
     settings: TypedNoteWorkflowsSettings = DEFAULT_SETTINGS;
     noteTypeService!: NoteTypeService;
-    private frontmatterService!: FrontmatterService;
+    private notePropertiesService!: NotePropertiesService;
 
     async onload(): Promise<void> {
         await this.loadSettings();
 
         // Initialize services
         this.noteTypeService = new NoteTypeService(this.app, this.settings);
-        this.frontmatterService = new FrontmatterService(
+        this.notePropertiesService = new NotePropertiesService(
             this.app,
             this.settings,
             this.noteTypeService
@@ -57,12 +64,21 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
 
     private registerCommands(): void {
         /* eslint-disable obsidianmd/ui/sentence-case -- Command labels use the requested "Scope: Action" capitalization. */
+        // The palette and file menu share definitions; only the target differs.
+        const noteCommands = new Map<string, NoteCommand[]>();
+        const addNoteCommand = (scope: "file" | "properties", command: NoteCommand): void => {
+            const commands = noteCommands.get(scope) ?? [];
+            commands.push(command);
+            noteCommands.set(scope, commands);
+            this.addCommand({ ...command, callback: () => command.callback() });
+        };
+
         // Create commands
-        this.addCommand({
+        addNoteCommand("file", {
             id: "create-new-typed-note",
             name: "Note file: Create typed note",
-            callback: () =>
-                createNewTypedNote(this.app, this.settings, this.noteTypeService),
+            icon: "file-plus",
+            callback: file => createNewTypedNote(this.app, this.settings, this.noteTypeService, file),
         });
 
         // Navigation commands
@@ -85,124 +101,109 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                 openTypedNote(this.app, this.settings, this.noteTypeService),
         });
 
-        // Frontmatter commands
-        this.addCommand({
-            id: "sort-frontmatter",
-            name: "Note file: Sort frontmatter",
-            callback: () =>
-                sortFrontmatter(this.app, this.settings, this.frontmatterService),
+        // Properties commands
+        addNoteCommand("properties", {
+            id: "sort-properties",
+            name: "Note properties: Sort",
+            icon: "list-ordered",
+            callback: file => sortProperties(this.app, this.settings, this.notePropertiesService, file),
         });
 
-        this.addCommand({
-            id: "sort-frontmatter-schema",
-            name: "Note file: Sort frontmatter (schema order)",
-            callback: () =>
-                sortFrontmatterSchema(this.app, this.settings, this.frontmatterService),
+        addNoteCommand("properties", {
+            id: "sort-properties-schema",
+            name: "Note properties: Sort (schema order)",
+            icon: "list-ordered",
+            callback: file => sortPropertiesSchema(this.app, this.settings, this.notePropertiesService, file),
         });
 
-        this.addCommand({
-            id: "sort-frontmatter-alphabetical",
-            name: "Note file: Sort frontmatter (alphabetical)",
-            callback: () =>
-                sortFrontmatterAlphabetical(this.app, this.settings, this.frontmatterService),
+        addNoteCommand("properties", {
+            id: "sort-properties-alphabetical",
+            name: "Note properties: Sort (alphabetical)",
+            icon: "list-ordered",
+            callback: file => sortPropertiesAlphabetical(this.app, this.settings, this.notePropertiesService, file),
         });
 
-        this.addCommand({
-            id: "insert-missing-frontmatter-alphabetical",
-            name: "Note file: Insert missing frontmatter (alphabetical)",
-            callback: () =>
-                insertMissingFrontmatter(this.app, this.frontmatterService, "alphabetical"),
+        addNoteCommand("properties", {
+            id: "insert-missing-properties-alphabetical",
+            name: "Note properties: Insert missing (alphabetical)",
+            icon: "list-plus",
+            callback: file => insertMissingProperties(this.app, this.notePropertiesService, "alphabetical", file),
         });
 
-        this.addCommand({
-            id: "insert-missing-frontmatter-schema",
-            name: "Note file: Insert missing frontmatter (schema order)",
-            callback: () =>
-                insertMissingFrontmatter(this.app, this.frontmatterService, "schema"),
+        addNoteCommand("properties", {
+            id: "insert-missing-properties-schema",
+            name: "Note properties: Insert missing (schema order)",
+            icon: "list-plus",
+            callback: file => insertMissingProperties(this.app, this.notePropertiesService, "schema", file),
         });
 
-        this.addCommand({
-            id: "append-missing-frontmatter",
-            name: "Note file: Append missing frontmatter",
-            callback: () =>
-                insertMissingFrontmatter(this.app, this.frontmatterService, "append"),
+        addNoteCommand("properties", {
+            id: "append-missing-properties",
+            name: "Note properties: Append missing",
+            icon: "list-plus",
+            callback: file => insertMissingProperties(this.app, this.notePropertiesService, "append", file),
         });
 
-        this.addCommand({
-            id: "prepend-missing-frontmatter",
-            name: "Note file: Prepend missing frontmatter",
-            callback: () =>
-                insertMissingFrontmatter(this.app, this.frontmatterService, "prepend"),
+        addNoteCommand("properties", {
+            id: "prepend-missing-properties",
+            name: "Note properties: Prepend missing",
+            icon: "list-plus",
+            callback: file => insertMissingProperties(this.app, this.notePropertiesService, "prepend", file),
         });
 
-        this.addCommand({
-            id: "clean-frontmatter",
-            name: "Note file: Clean frontmatter (interactive)",
-            callback: () =>
-                cleanFrontmatterInteractive(
-                    this.app,
-                    this.settings,
-                    this.noteTypeService,
-                    this.frontmatterService
-                ),
+        addNoteCommand("properties", {
+            id: "clean-properties",
+            name: "Note properties: Clean (interactive)",
+            icon: "list-filter",
+            callback: file => cleanPropertiesInteractive(this.app, this.settings, this.noteTypeService, this.notePropertiesService, file),
         });
 
-        this.addCommand({
-            id: "clean-frontmatter-standard",
-            name: "Note file: Clean frontmatter (standard)",
-            callback: () =>
-                cleanFrontmatterStandard(
-                    this.app,
-                    this.settings,
-                    this.noteTypeService,
-                    this.frontmatterService
-                ),
+        addNoteCommand("properties", {
+            id: "clean-properties-standard",
+            name: "Note properties: Clean (standard)",
+            icon: "list-filter",
+            callback: file => cleanPropertiesStandard(this.app, this.settings, this.noteTypeService, this.notePropertiesService, file),
         });
 
-        this.addCommand({
-            id: "clean-frontmatter-strict",
-            name: "Note file: Clean frontmatter (strict)",
-            callback: () =>
-                cleanFrontmatterStrict(
-                    this.app,
-                    this.settings,
-                    this.noteTypeService,
-                    this.frontmatterService
-                ),
+        addNoteCommand("properties", {
+            id: "clean-properties-strict",
+            name: "Note properties: Clean (strict)",
+            icon: "list-filter",
+            callback: file => cleanPropertiesStrict(this.app, this.settings, this.noteTypeService, this.notePropertiesService, file),
         });
 
-        this.addCommand({
+        addNoteCommand("file", {
             id: "assign-note-type",
             name: "Note file: Assign type",
-            callback: () => assignNoteType(
-                this.app,
-                this.settings,
-                this.noteTypeService,
-                this.frontmatterService,
+            icon: "tag",
+            callback: file => assignNoteType(
+                this.app, this.settings, this.noteTypeService, this.notePropertiesService,
                 async options => {
                     this.settings.noteTypeAssignment = { ...options };
                     await this.saveSettings();
-                }
+                }, file
             ),
         });
 
         // Storage commands
-        this.addCommand({
+        addNoteCommand("file", {
             id: "reshelve-typed-note",
             name: "Note file: Reshelve",
-            callback: () => reshelveTypedNote(this.app, this.settings, this.noteTypeService, this.frontmatterService),
+            icon: "folder-input",
+            callback: file => reshelveTypedNote(this.app, this.settings, this.noteTypeService, this.notePropertiesService, file),
         });
 
-        this.addCommand({
+        addNoteCommand("file", {
             id: "rename-typed-note-file",
             name: "Note file: Update name",
-            callback: () => renameTypedNoteFile(this.app, this.settings, this.noteTypeService, this.frontmatterService),
+            icon: "pencil",
+            callback: file => renameTypedNoteFile(this.app, this.settings, this.noteTypeService, this.notePropertiesService, file),
         });
 
         this.addCommand({
             id: "bulk-rename-typed-note-files",
             name: "Vault: Bulk update names",
-            callback: () => bulkRenameTypedNoteFiles(this.app, this.settings, this.noteTypeService, this.frontmatterService),
+            callback: () => bulkRenameTypedNoteFiles(this.app, this.settings, this.noteTypeService, this.notePropertiesService),
         });
 
         // Workspace commands
@@ -215,13 +216,13 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         // Vault curation commands
         this.addCommand({
             id: "curate-vault",
-            name: "Vault: Bulk curate typed note metadata",
+            name: "Vault: Bulk curate typed note properties",
             callback: () =>
                 curateVault(
                     this.app,
                     this.settings,
                     this.noteTypeService,
-                    this.frontmatterService
+                    this.notePropertiesService
                 ),
         });
 
@@ -246,15 +247,15 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
             id: "rename-note-type",
             name: "Note type: Rename",
             callback: () => renameNoteType(this.app, this.settings, this.noteTypeService,
-                this.frontmatterService, () => this.saveSettings()),
+                this.notePropertiesService, () => this.saveSettings()),
         });
 
-        // Copy fields commands
+        // Copy properties commands
         this.addCommand({
-            id: "copy-fields-from",
-            name: "Note type: Copy fields from…",
+            id: "copy-properties-from",
+            name: "Note type: Copy properties from…",
             callback: () =>
-                copyFieldsFrom(this.app, this.settings, this.noteTypeService),
+                copyPropertiesFrom(this.app, this.settings, this.noteTypeService),
         });
 
         // Bulk assign commands
@@ -266,7 +267,7 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                     this.app,
                     this.settings,
                     this.noteTypeService,
-                    this.frontmatterService
+                    this.notePropertiesService
                 ),
         });
 
@@ -289,30 +290,35 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
 
                         if (file instanceof TFolder) {
                             const directory = file.path === "/" ? "" : file.path;
+                            actions.addItem(action => action.setTitle("Bulk assign note type").setIcon("tag").setSection(section)
+                                .onClick(() => bulkAssignNoteType(this.app, this.settings, this.noteTypeService,
+                                    this.notePropertiesService, directory)));
                             actions.addItem(action => action.setTitle("Bulk update names").setIcon("pencil").setSection(section)
                                 .onClick(() => bulkRenameTypedNoteFiles(this.app, this.settings, this.noteTypeService,
-                                    this.frontmatterService, directory)));
+                                    this.notePropertiesService, directory)));
                             actions.addItem(action => action.setTitle("Bulk reshelve").setIcon("folder-input").setSection(section)
                                 .onClick(() => curateVault(this.app, this.settings, this.noteTypeService,
-                                    this.frontmatterService, { directory, addMissingFields: false, removeFields: "never",
-                                        purgeEmptyFields: false, runSort: false, runReshelve: true })));
-                            actions.addItem(action => action.setTitle("Bulk curate typed note metadata").setIcon("list-filter").setSection(section)
+                                    this.notePropertiesService, { directory, addMissingProperties: false, removeProperties: "never",
+                                        purgeEmptyProperties: false, runSort: false, runReshelve: true })));
+                            actions.addItem(action => action.setTitle("Bulk curate typed note properties").setIcon("list-filter").setSection(section)
                                 .onClick(() => curateVault(this.app, this.settings, this.noteTypeService,
-                                    this.frontmatterService, { directory })));
+                                    this.notePropertiesService, { directory })));
                             return;
                         }
                         if (!(file instanceof TFile)) return;
-                        actions.addItem(action => action.setTitle("Update name").setIcon("pencil").setSection(section)
-                            .onClick(() => renameTypedNoteFile(this.app, this.settings, this.noteTypeService, this.frontmatterService, file)));
-                        actions.addItem(action => action.setTitle("Reshelve").setIcon("folder-input").setSection(section)
-                            .onClick(() => reshelveTypedNote(this.app, this.settings, this.noteTypeService, this.frontmatterService, file)));
+                        for (const [scope, commands] of noteCommands) {
+                            for (const command of commands) {
+                                actions.addItem(action => action.setTitle(command.name).setIcon(command.icon)
+                                    .setSection(`${section}-${scope}`).onClick(() => command.callback(file)));
+                            }
+                        }
 
                         if (!this.noteTypeService.isNoteTypeDefinitionFile(file)) return;
-                        actions.addItem(action => action.setTitle("Rename note type").setIcon("pencil").setSection(section)
+                        actions.addItem(action => action.setTitle("Rename note type").setIcon("pencil").setSection(`${section}-type`)
                             .onClick(() => renameNoteType(this.app, this.settings, this.noteTypeService,
-                                this.frontmatterService, () => this.saveSettings(), file)));
-                        actions.addItem(action => action.setTitle("Copy fields from…").setIcon("copy-plus").setSection(section)
-                            .onClick(() => copyFieldsFrom(this.app, this.settings, this.noteTypeService, file)));
+                                this.notePropertiesService, () => this.saveSettings(), file)));
+                        actions.addItem(action => action.setTitle("Copy properties from…").setIcon("copy-plus").setSection(`${section}-type`)
+                            .onClick(() => copyPropertiesFrom(this.app, this.settings, this.noteTypeService, file)));
                     });
                 }
             )
@@ -328,11 +334,11 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         };
 
         // Ensure nested objects are properly merged
-        if (loaded?.fields) {
-            this.settings.fields = Object.assign(
+        if (loaded?.propertyNames) {
+            this.settings.propertyNames = Object.assign(
                 {},
-                DEFAULT_SETTINGS.fields,
-                loaded.fields
+                DEFAULT_SETTINGS.propertyNames,
+                loaded.propertyNames
             );
         }
         if (loaded?.pathMappings) {
@@ -341,18 +347,18 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         if (loaded?.filenameMappings) {
             this.settings.filenameMappings = loaded.filenameMappings;
         }
-        if (loaded?.catalogCtimeField) {
-            this.settings.catalogCtimeField = Object.assign(
+        if (loaded?.catalogCtimeProperty) {
+            this.settings.catalogCtimeProperty = Object.assign(
                 {},
-                DEFAULT_SETTINGS.catalogCtimeField,
-                loaded.catalogCtimeField
+                DEFAULT_SETTINGS.catalogCtimeProperty,
+                loaded.catalogCtimeProperty
             );
         }
-        if (loaded?.catalogMtimeField) {
-            this.settings.catalogMtimeField = Object.assign(
+        if (loaded?.catalogMtimeProperty) {
+            this.settings.catalogMtimeProperty = Object.assign(
                 {},
-                DEFAULT_SETTINGS.catalogMtimeField,
-                loaded.catalogMtimeField
+                DEFAULT_SETTINGS.catalogMtimeProperty,
+                loaded.catalogMtimeProperty
             );
         }
     }
@@ -362,7 +368,7 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
 
         // Update services with new settings
         this.noteTypeService = new NoteTypeService(this.app, this.settings);
-        this.frontmatterService = new FrontmatterService(
+        this.notePropertiesService = new NotePropertiesService(
             this.app,
             this.settings,
             this.noteTypeService

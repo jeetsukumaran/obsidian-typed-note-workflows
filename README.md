@@ -2,16 +2,16 @@
 
 An Obsidian plugin for creating, navigating, and organizing typed notes.
 
-Typed Note Workflows uses fileClass schemas to create and curate typed notes, including their filenames, locations, and frontmatter. It supports [Fileclass](https://github.com/mdelobelle/fileclass), [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and standalone schema files.
+Typed Note Workflows uses fileClass schemas to create and curate typed notes, including their filenames, locations, and properties. It supports [Fileclass](https://github.com/mdelobelle/fileclass), [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and standalone schema files.
 
 ---
 
 <details>
-<summary><strong>Typed notes and fields</strong></summary>
+<summary><strong>Typed notes and properties</strong></summary>
 
 A typed note is an ordinary Markdown note classified by a *note type*.
-Each note type defines a set of properties, called *fields*.
-A typed note with note type `article` carries fields like `author`, `status`, and `rating`; a typed note with note type `project` carries `deadline`, `team`, and `priority`.
+Each note type defines a schema for its note properties.
+A typed note with note type `article` carries properties like `author`, `status`, and `rating`; a typed note with note type `project` carries `deadline`, `team`, and `priority`.
 
 </details>
 
@@ -24,42 +24,42 @@ Automatic prefers an enabled Fileclass plugin, then Metadata Menu, then standalo
 schema files. Explicit selection never silently switches to another integration.
 Neither external plugin is required in standalone mode.
 
-Typed Note Workflows reads the selected integration's class folder and note type field
-alias. **Note types path** and **Note type field** override those values. Standalone mode
+Typed Note Workflows reads the selected integration's class folder and note type property
+alias. **Note types path** and **Note type property** override those values. Standalone mode
 uses the configured folder (or **Fallback note types path**) and defaults to `fileClass`.
 Class names include subfolders: `Classes/work/project.md` defines `work/project`.
-Fileclass's public schema API supplies resolved fields when available and when
+Fileclass's public schema API supplies resolved properties when available and when
 its folder matches the configured folder; otherwise Typed Note Workflows reads the
 schema files directly.
 
-The schema resolver includes inherited root fields, `excludes`, and both
+The schema resolver includes inherited root properties, `excludes`, and both
 Fileclass name-based and Metadata Menu ID-based `fieldsOrder` lists. Nested
 children remain inside their parent objects; insertion never promotes them into
 separate top-level properties. Fileclass insertion uses empty defaults (`{}` for
-objects, `[]` for lists, and an empty string for scalar fields). Standalone and
+objects, `[]` for lists, and an empty string for scalar properties). Standalone and
 Metadata Menu retain Typed Note Workflows' scalar defaults, including current dates,
 false booleans, and null numbers.
 
-For existing notes, metadata operations combine explicit classes with tag,
+For existing notes, property operations combine explicit classes with tag,
 folder, and bookmark bindings. Fileclass's global class applies as a baseline;
-Metadata Menu's global class applies when no other class supplies fields. The note type
-property and frontmatter tags that bind classes are protected from cleanup.
+Metadata Menu's global class applies when no other class supplies properties. The note type
+property and the `tags` property used to bind classes are protected from cleanup.
 Navigation and opening by note type recognize these bindings. Reshelving uses the
 first explicit note type, otherwise the first contextual note type, then the global note type.
 
-**Preset fields are not supported.** Typed Note Workflows neither reads nor inserts
+**Preset properties are not supported.** Typed Note Workflows neither reads nor inserts
 Metadata Menu presets. Existing preset values remain ordinary note properties:
 normal insertion preserves them, and cleanup follows the selected removal
-policy. To retain shared fields as schema members, declare them in a class,
+policy. To retain shared properties as schema members, declare them in a class,
 parent class, or applicable global class. Changing the schema source does not
 edit another plugin's settings or migrate notes automatically.
 
 A missing parent, malformed schema, inheritance cycle, stale Fileclass index,
 or unavailable selected integration prevents schema-based deletion. Cleanup
-preserves unknown fields, including empty ones, and reports the problem;
+preserves unknown properties, including empty ones, and reports the problem;
 reassignment stops before writing. Metadata Menu's Dataview query bindings cannot
 be evaluated for a proposed note state, so configured query bindings also prevent
-removal and reassignment. Presets and Dataview inline fields are outside this
+removal and reassignment. Presets and Dataview inline properties are outside this
 plugin's schema support.
 
 Use one external schema manager at a time. Fileclass's author advises against
@@ -82,7 +82,7 @@ The directory above assumes the default `.obsidian` configuration directory.
 
 ## Note type definitions
 
-The plugin reads note type schemas from a folder of Markdown notes. Each definition's **filename** is its note type name — `article.md` defines the `article` note type, `project.md` defines the `project` note type, and so on. The definition's **frontmatter** carries the field schema in Metadata Menu's fileClass format:
+The plugin reads note type schemas from a folder of Markdown notes. Each definition's **filename** is its note type name — `article.md` defines the `article` note type, `project.md` defines the `project` note type, and so on. The definition's **properties** contain the schema in the fileClass format shared by Fileclass and Metadata Menu. This format uses the key `fields` for property definitions:
 
 ```yaml
 ---
@@ -112,26 +112,27 @@ Command labels begin with a scope so related actions group together:
 
 | Scope | Actions |
 |---|---|
-| `Note file:` | Create a typed note, assign its type, update its name, reshelve it, and edit its frontmatter. |
-| `Vault:` | Bulk assign note types, update names, and curate typed note metadata. |
+| `Note file:` | Create a typed note, assign its type, update its name, and reshelve it. |
+| `Note properties:` | Sort, insert missing, append missing, prepend missing, and clean the current note's properties. |
+| `Vault:` | Bulk assign note types, update names, and curate typed note properties. |
 | `Navigate:` | Open a typed note or move to the next or previous matching note. |
-| `Note type:` | Clone or rename a note type, copy field definitions, and create a catalog. |
+| `Note type:` | Clone or rename a note type, copy property definitions, and create a catalog. |
 | `Workspace:` | Clean the workspace. |
 
 ### Note file: Create typed note
 
-Select a note type to open a form containing its fields, including inherited fields and
-nested objects. The configured title field is always available and must be filled
+Select a note type to open a form containing its properties, including inherited properties and
+nested objects. The configured title property is always available and must be filled
 in before creation.
 
 - **Text:** multiline editors, including the title. Free-text lists accept commas
   or new lines and save as YAML lists.
 - **Dates and times:** native date, datetime, and time pickers, initially set to the
-  current local date/time. Field-specific formats take precedence over Fileclass's
-  date defaults for each field type; otherwise values use ISO format. Date-link options are
+  current local date/time. Property-specific formats take precedence over Fileclass's
+  date defaults for each property type; otherwise values use ISO format. Date-link options are
   respected.
 - **Numbers, booleans, and choices:** numeric inputs, toggles, and schema-defined
-  choice controls. Structured JSON/YAML values remain structured metadata;
+  choice controls. Structured JSON/YAML values remain structured properties;
   objects and object lists with child definitions have nested forms.
 - **File and media links:** searchable pickers follow Fileclass's Base view order,
   grouping, and display labels. Multi-file selections retain view order. Links
@@ -139,7 +140,7 @@ in before creation.
   embedding media.
 
 The live destination uses your **path mappings** and **filename mappings**, with
-all entered metadata available to templates. Enable **Override directory** and/or
+all entered properties available to templates. Enable **Override directory** and/or
 **Override filename** to choose another destination. An empty directory override
 means the vault root; the filename accepts an optional `.md` extension.
 
@@ -150,7 +151,7 @@ collisions keep the form open with your entries intact.
 Fileclass Base filters using `this` require a saved note and cannot see this form's
 draft values. The picker explains this and offers **Show all files**. It also
 falls back to all Markdown/media files when Bases is unavailable or the query
-fails. Formula and lookup fields are displayed as calculated fields; their
+fails. Formula and lookup properties are displayed as calculated properties; their
 schema provider computes them after creation. Metadata Menu Dataview choice
 sources require a saved note, so the form allows manual value entry instead.
 
@@ -176,20 +177,26 @@ Right-click a note or folder and open **Typed Note Workflows**:
 
 | Target | Actions |
 |---|---|
-| Markdown (`.md`) or Quarto (`.qmd`) note | **Update name**, **Reshelve** |
-| Folder | **Bulk update names**, **Bulk reshelve**, **Bulk curate typed note metadata** |
+| Markdown (`.md`) or Quarto (`.qmd`) note | All **Note file:** commands: create a typed note, assign type, reshelve, and update name. All **Note properties:** commands: sort, insert missing, append missing, prepend missing, and clean, including every sort and cleanup variant. |
+| Folder | **Bulk assign note type**, **Bulk update names**, **Bulk reshelve**, **Bulk curate typed note properties** |
 
-File actions operate on the clicked note, including when a different note is
-active or no note is open. Folder actions open the bulk dialog with the clicked
-folder selected, recursion enabled, and include/exclude filters available.
-**Bulk curate typed note metadata** opens the curation dialog for the clicked
-folder with standard metadata cleaning selected. **Bulk reshelve** opens the
-same dialog with reshelving enabled and metadata operations disabled.
+File commands use the same labels as the Command Palette, grouped into **Note file**
+and **Note properties** sections. Actions that change a note operate on the clicked
+note, including when a different note is active or no note is open. **Note file: Create
+typed note** opens the creation form and follows the configured destination rules;
+it copies selected text only when the clicked note is the active note.
+
+Folder actions open the bulk dialog with the clicked folder selected, recursion
+enabled, and include/exclude filters available. **Bulk assign note type** previews
+the matching files before applying the selected assignment and post-assign operations.
+**Bulk curate typed note properties** opens the curation dialog for the clicked
+folder with standard property cleaning selected. **Bulk reshelve** opens the
+same dialog with reshelving enabled and property operations disabled.
 Both file and folder reshelving default
 to applying filename rules; turn off renaming to preserve existing filenames.
 Opening a scope or reshelve dialog makes no changes until it is submitted.
 
-Note type definition files also offer **Rename note type** and **Copy fields
+Note type definition files also offer **Rename note type** and **Copy properties
 from…** within this submenu. Hosts without submenu support show the same actions
 in a labeled section.
 
@@ -200,21 +207,21 @@ rules. The dialog's **Rename file** option is enabled by default and also applie
 the current filename rules. Turn it off to preserve the exact current filename.
 The file extension is preserved in either mode.
 
-When renaming is enabled and the configured title field is missing, null, or
+When renaming is enabled and the configured title property is missing, null, or
 blank, reshelving prompts for a title, prefilled with the current filename
-without its extension. Accepting saves the title to that field and uses it in
+without its extension. Accepting saves the title to that property and uses it in
 the path and filename templates. Cancelling or submitting an empty value skips
 reshelving that note. Preserving the filename does not prompt for or insert a
-title; folder templates use the existing metadata. This also applies to the
-reshelve operation in **Vault: Bulk curate typed note metadata**; any earlier
-metadata operations remain applied.
+title; folder templates use the existing properties. This also applies to the
+reshelve operation in **Vault: Bulk curate typed note properties**; any earlier
+property operations remain applied.
 
 Reshelving, filename renaming, and note type assignment share title prompting,
-path planning, collision checks, and move recovery. A failed move leaves metadata
+path planning, collision checks, and move recovery. A failed move leaves properties
 unchanged. If saving a prompted title fails after the move, the plugin attempts
 to restore the original location and reports any restoration failure.
 
-If the filename already encodes a date prefix (e.g. `20240315T0930--my-note.md`), that prefix is preserved unless the frontmatter contains a more authoritative date field (see *Date prefix source fields* in settings).
+If the filename already encodes a date prefix (e.g. `20240315T0930--my-note.md`), that prefix is preserved unless a note property contains a more authoritative date (see *Date prefix source properties* in settings).
 
 ### Note file: Update name
 
@@ -232,7 +239,7 @@ the original filename.
 
 Applies filename rules to Markdown (`.md`) and Quarto (`.qmd`) notes in a chosen
 folder. **Directory**, **Recursive**, **Include pattern**, and **Exclude pattern**
-work as in **Vault: Bulk curate typed note metadata**. A blank directory selects
+work as in **Vault: Bulk curate typed note properties**. A blank directory selects
 the vault root. Filters match the original vault-relative paths before any files
 are renamed.
 
@@ -242,52 +249,52 @@ continues after individual errors such as filename collisions. The final notice
 reports renamed, unchanged, skipped, and failed files. Cancel the scope dialog
 to leave all files unchanged.
 
-### Note file: Sort frontmatter
+### Note properties: Sort
 
-Reorders the active note's frontmatter fields using the default sort mode from settings (schema order or alphabetical). Equivalent to running *Note file: Sort frontmatter (schema order)* or *Note file: Sort frontmatter (alphabetical)* depending on your **Default field sort** setting.
-
----
-
-### Note file: Sort frontmatter (schema order)
-
-Reorders frontmatter fields to match the sequence defined in the note type schema. Fields not present in the schema are moved to the end.
+Reorders the active note's properties using the default sort mode from settings (schema order or alphabetical). Equivalent to running *Note properties: Sort (schema order)* or *Note properties: Sort (alphabetical)* depending on your **Default property sort** setting.
 
 ---
 
-### Note file: Sort frontmatter (alphabetical)
+### Note properties: Sort (schema order)
 
-Reorders frontmatter fields A–Z, regardless of schema.
+Reorders properties to match the sequence defined in the note type schema. Properties not present in the schema are moved to the end.
 
 ---
 
-### Note file: Insert, append, or prepend missing frontmatter
+### Note properties: Sort (alphabetical)
 
-These four commands add absent fields to the active note using the note type schema's
+Reorders properties A–Z, regardless of schema.
+
+---
+
+### Note properties: Insert, append, or prepend missing
+
+These four commands add absent properties to the active note using the note type schema's
 defaults. Existing values are preserved,
-including empty strings, nulls, false, zero, lists, and fields outside the schema.
-A field is missing only when its key is absent.
+including empty strings, nulls, false, zero, lists, and properties outside the schema.
+A property is missing only when its key is absent.
 
-| Command (after the `Typed Note Workflows:` prefix) | Field order |
+| Command (after the `Typed Note Workflows:` prefix) | Property order |
 |---|---|
-| Note file: Insert missing frontmatter (alphabetical) | Sorts the entire frontmatter A–Z, including existing fields. |
-| Note file: Insert missing frontmatter (schema order) | Sorts the entire frontmatter by schema order, then places other fields alphabetically at the end. |
-| Note file: Append missing frontmatter | Adds missing fields after the existing fields, preserving existing field order. |
-| Note file: Prepend missing frontmatter | Adds missing fields before the existing fields, preserving existing field order. |
+| Note properties: Insert missing (alphabetical) | Sorts all properties A–Z, including existing properties. |
+| Note properties: Insert missing (schema order) | Sorts all properties by schema order, then places other properties alphabetically at the end. |
+| Note properties: Append missing | Adds missing properties after the existing properties, preserving existing property order. |
+| Note properties: Prepend missing | Adds missing properties before the existing properties, preserving existing property order. |
 
-Append and prepend arrange the newly added fields in schema order. Schema order
-accepts field names or legacy field IDs in `fieldsOrder`, including inherited root fields. These commands do not use the default sort setting.
+Append and prepend arrange the newly added properties in schema order. Schema order
+accepts property names or legacy property IDs in `fieldsOrder`, including inherited root properties. These commands do not use the default sort setting.
 
 Notes without an explicit note type can use contextual or global classes. Without an
-applicable schema there are no fields to add, and schema sorting falls back to
-alphabetical order. Presets never supply fields.
-The two insert commands still sort when no fields are missing; append and prepend
-leave the field order unchanged in that case.
+applicable schema there are no properties to add, and schema sorting falls back to
+alphabetical order. Presets never supply properties.
+The two insert commands still sort when no properties are missing; append and prepend
+leave the property order unchanged in that case.
 
-### Note file: Clean frontmatter (interactive)
+### Note properties: Clean (interactive)
 
-Opens a menu of cleanup actions for the active typed note. Each action is a predefined combination of three independent operations: adding fields missing from the schema, removing fields not present in the schema, and sorting the result.
+Opens a menu of cleanup actions for the active typed note. Each action is a predefined combination of three independent operations: adding properties missing from the schema, removing properties not present in the schema, and sorting the result.
 
-| Action | Adds missing fields | Removes undefined fields | Sort |
+| Action | Adds missing properties | Removes undefined properties | Sort |
 |---|:---:|:---:|---|
 | Sort alphabetical | — | — | A–Z |
 | Sort following schema | — | — | Schema order |
@@ -297,19 +304,19 @@ Opens a menu of cleanup actions for the active typed note. Each action is a pred
 | Enforce schema (select sort…) | ✓ | ✓ | Chosen interactively |
 | Custom… | Chosen interactively | Chosen interactively | Chosen interactively |
 
-When an *enforce* action would delete fields that currently have values, the plugin shows a confirmation dialog listing exactly which fields and values would be lost before proceeding.
+When an *enforce* action would delete properties that currently have values, the plugin shows a confirmation dialog listing exactly which properties and values would be lost before proceeding.
 
 ---
 
-### Note file: Clean frontmatter (standard)
+### Note properties: Clean (standard)
 
-Non-interactive *ensure*: adds missing schema fields, preserves declared fields and non-empty extra fields, removes empty extra fields when the schema is complete, and uses the default sort from settings.
+Non-interactive *ensure*: adds missing schema properties, preserves declared properties and non-empty extra properties, removes empty extra properties when the schema is complete, and uses the default sort from settings.
 
 ---
 
-### Note file: Clean frontmatter (strict)
+### Note properties: Clean (strict)
 
-Non-interactive *enforce*: adds missing fields **and removes** any fields not defined in the note type schema, using the default sort from settings. Use with care — there is no confirmation dialog.
+Non-interactive *enforce*: adds missing properties **and removes** any properties not defined in the note type schema, using the default sort from settings. Use with care — there is no confirmation dialog.
 
 ---
 
@@ -325,8 +332,8 @@ Generates an [Obsidian Bases](https://obsidian.md/bases) `.base` file that serve
 The generated catalog (`.base` file) includes:
 
 - A filter that selects all notes of the chosen note type.
-- A **Title** column rendered as a clickable link using each note's title field.
-- One column per schema field. Fields of type `File` (links to other notes) are rendered as titled links to the target note; all other fields are shown as raw property values.
+- A **Title** column rendered as a clickable link using each note's title property.
+- One column per schema property. Properties of type `File` (links to other notes) are rendered as titled links to the target note; all other properties are shown as raw property values.
 - Optional **Date created** and **Date modified** columns (controlled by settings).
 - Sentence-case display names for all columns (e.g. `workflow-effort` → `Workflow effort`), unless remapping is disabled.
 
@@ -340,19 +347,19 @@ Creates a new note type (fileClass) as a copy of an existing one.
 
 **Flow:**
 1. Choose a source note type from the suggester.
-2. A dialog opens showing the new note type's name (pre-filled as `<source>-copy`) and all fields from the source schema.
+2. A dialog opens showing the new note type's name (pre-filled as `<source>-copy`) and all properties from the source schema.
 3. Edit the name — collisions with existing note type names are caught and flagged live.
-4. In the field list, for each field:
-   - **Uncheck** the checkbox to omit the field from the clone entirely.
-   - **Edit the name input** to rename the field in the clone (leave blank to keep the source name).
-   - **Drag the row** or use the **↑ / ↓ buttons** to reorder fields.
+4. In the property list, for each property:
+   - **Uncheck** the checkbox to omit the property from the clone entirely.
+   - **Edit the name input** to rename the property in the clone (leave blank to keep the source name).
+   - **Drag the row** or use the **↑ / ↓ buttons** to reorder properties.
 5. Click **Clone**.
 
-The new fileClass note is created in the same folder as your other note type definitions (the Metadata Menu fileClass folder, or your configured Note types path). It is populated with only the fields you kept, under the names and in the order you specified. Each field receives a fresh unique ID so Metadata Menu can track it independently of the source note type. Field type, options, and nesting path are preserved from the source.
+The new fileClass note is created in the same folder as your other note type definitions (the Metadata Menu fileClass folder, or your configured Note types path). It is populated with only the properties you kept, under the names and in the order you specified. Each property receives a fresh unique ID so Metadata Menu can track it independently of the source note type. Property type, options, and nesting path are preserved from the source.
 
 The new note type definition file opens automatically after creation.
 
-> **Note:** The Metadata Menu public API covers field-value operations only and does not expose fileClass creation. The clone is written directly to the vault using the same `processFrontMatter` mechanism Metadata Menu itself uses to maintain fileClass definitions.
+> **Note:** The Metadata Menu public API covers property-value operations only and does not expose fileClass creation. The clone is written directly to the vault using the same `processFrontMatter` mechanism Metadata Menu itself uses to maintain fileClass definitions.
 
 ---
 
@@ -367,17 +374,17 @@ subfolder for nested names, such as `work/project`.
 
 The command renames the schema note in the configured note types folder and scans
 every Markdown file in the vault, including templates and schema notes. It
-replaces exact occurrences of the old note type in the configured note type field,
+replaces exact occurrences of the old note type in the configured note type property,
 preserving scalar values, lists, and legacy comma-separated declarations.
 Child schemas' `extends` references and child-class selections in Metadata Menu
-saved views are updated. Field definitions, field IDs,
+saved views are updated. Property definitions, property IDs,
 unrelated properties, and note contents are retained. Existing note filenames
 and directories stay unchanged; Obsidian updates links to the renamed schema
 according to the vault's link-update preference.
 
 Standalone, Fileclass, and Metadata Menu use the same schema-file migration.
 When the selected integration manages that schema folder, the command also
-updates declarations using its alias, its global class setting, and Metadata
+updates declarations using its alias, its global class setting, and Properties
 Menu query bindings' target class names. Existing implicit tag bindings are
 preserved by adding the old class name to `tagNames`. Fileclass's implicit Base
 view name is made explicit when necessary to keep the existing view accessible.
@@ -388,39 +395,39 @@ Custom regex patterns, templates, Base filters, Dataview queries, and scripts
 can contain class names as executable expressions; these require manual review.
 The command does not search and replace arbitrary text inside them.
 
-The scan reads current file contents. Invalid metadata or a name collision stops
+The scan reads current file contents. Invalid properties or a name collision stops
 the operation. A write failure triggers rollback of completed changes; concurrent
 edits to affected properties stop the operation rather than being overwritten.
 The dialog reports any files or settings that could not be restored. Cancel
 before starting leaves the vault unchanged.
 
-### Note type: Copy fields from…
+### Note type: Copy properties from…
 
-Copies a selection of field definitions from one note type into another that already exists.
+Copies a selection of property definitions from one note type into another that already exists.
 
 **Entry points:**
 - **Command palette** — the active file must be a note type definition in your note types folder. It becomes the target.
-- **File explorer right-click** — right-click any note type definition file and choose **Typed Note Workflows → Copy fields from…**. That file becomes the target.
+- **File explorer right-click** — right-click any note type definition file and choose **Typed Note Workflows → Copy properties from…**. That file becomes the target.
 
 **Flow:**
 1. A source note type suggester opens (all note types except the target are listed).
-2. A dialog shows all fields from the source, with:
-   - Fields **new to the target** — checked by default (will be added).
-   - Fields **already present in the target** — unchecked by default and marked with an <kbd>overwrite</kbd> badge. Check them to replace their existing definition.
-   - Rename and reorder all included fields before confirming, as in the clone dialog.
+2. A dialog shows all properties from the source, with:
+   - Properties **new to the target** — checked by default (will be added).
+   - Properties **already present in the target** — unchecked by default and marked with an <kbd>overwrite</kbd> badge. Check them to replace their existing definition.
+   - Rename and reorder all included properties before confirming, as in the clone dialog.
 3. Click **Copy**.
 
-Merge behaviour in the target's frontmatter:
-- **New fields** are appended to `fields[]` and `fieldsOrder[]`.
-- **Overwritten fields** replace their existing definition in place, preserving their position in `fieldsOrder[]` and their existing Metadata Menu field ID (so MM's index remains consistent).
+Merge behaviour in the target's properties:
+- **New properties** are appended to `fields[]` and `fieldsOrder[]`.
+- **Overwritten properties** replace their existing definition in place, preserving their position in `fieldsOrder[]` and their existing Metadata Menu property ID (so MM's index remains consistent).
 
-A notice confirms how many fields were added and how many were overwritten.
+A notice confirms how many properties were added and how many were overwritten.
 
 ---
 
 ### Note file: Assign type
 
-Assigns the active note to a selected note type using the configured note type field
+Assigns the active note to a selected note type using the configured note type property
 (such as `fileClass`). The dialog provides these options:
 
 | Option | Choices | Default |
@@ -428,31 +435,31 @@ Assigns the active note to a selected note type using the configured note type f
 | Update file location | Enable or disable automatic location changes. | Enabled |
 | Auto-rename | Apply filename rules using the current title and the new note type. | Enabled |
 | Auto-reshelve | Apply the new note type's folder rules. | Enabled |
-| Add missing fields | Add absent fields using the complete applicable schema. | Enabled |
-| Remove fields outside the new schema | Only if empty; even if not empty; never (preserve all fields). | Only if empty |
-| Sort fields | Following schema; alphabetically; do not sort. | Following schema |
-| New fields, when not sorting | Prepended or appended; retain existing field order. | Appended |
+| Add missing properties | Add absent properties using the complete applicable schema. | Enabled |
+| Remove properties outside the new schema | Only if empty; even if not empty; never (preserve all properties). | Only if empty |
+| Sort properties | Following schema; alphabetically; do not sort. | Following schema |
+| New properties, when not sorting | Prepended or appended; retain existing property order. | Appended |
 
 Rename and reshelve work independently. Turning off file-location changes keeps
 both the current filename and folder. The file extension is preserved. Filename
 and folder rules can still use the note's current title, dates, and other values
-even if the metadata removal policy removes those fields.
+even if the property removal policy removes those properties.
 
-Click **Review fields** to open the same schema-driven editor used when creating
-a note. It shows the new note type's fields, inherited and contextual fields, and
-extra fields retained by your removal policy. Existing values are prefilled from
-the note's current contents. Only absent fields get defaults, including the
-current date/time for new date/time fields. When **Add missing fields** is off,
-new fields are displayed but are saved only if you edit them.
+Click **Review properties** to open the same schema-driven editor used when creating
+a note. It shows the new note type's properties, inherited and contextual properties, and
+extra properties retained by your removal policy. Existing values are prefilled from
+the note's current contents. Only absent properties get defaults, including the
+current date/time for new date/time properties. When **Add missing properties** is off,
+new properties are displayed but are saved only if you edit them.
 
-Retained legacy fields outside the applicable schema offer **Delete field**.
+Retained legacy properties outside the applicable schema offer **Delete property**.
 This removes the entire property on save, even when the removal policy is
-**Never: preserve all fields**. A deleted field stays visible with **Undo deletion**,
+**Never: preserve all properties**. A deleted property stays visible with **Undo deletion**,
 which restores its draft value. The removal summary includes these selections;
 cancelling the editor discards them. Clearing a value is separate and follows
-the selected empty-field removal policy.
+the selected empty-property removal policy.
 
-Schema-defined fields, protected schema-binding fields, and a title needed for
+Schema-defined properties, protected schema-binding properties, and a title needed for
 renaming cannot be explicitly deleted. If a changed destination makes a pending
 deletion part of the applicable schema, undo that deletion before saving.
 
@@ -460,34 +467,34 @@ Untouched values retain their original types and contents, including nulls,
 blanks, `false`, zero, lists, and nested data. Values incompatible with the new
 schema and unresolved links are shown in a JSON editor so they remain visible
 and editable. **Use schema input** explicitly replaces such a value with the new
-field type's default and opens its typed control. Nested edits retain undeclared child
+property type's default and opens its typed control. Nested edits retain undeclared child
 properties. File pickers use the saved note as their Base query context; unsaved
 form edits are not visible to filters using `this`.
 
-When auto-rename is enabled, the editor includes the configured title field. A
+When auto-rename is enabled, the editor includes the configured title property. A
 missing, null, or blank title is prefilled with the current filename without its
 extension. An edited title is saved even if the new schema does not declare it
-or automatic insertion is disabled. It follows the selected field-order policy.
+or automatic insertion is disabled. It follows the selected property-order policy.
 Bulk assignment continues to use the smaller title prompt and skips a note if
 that prompt is cancelled.
 
-The editor previews the destination and lists fields scheduled for removal.
-Edited metadata drives the filename and folder rules; fields required by a new
+The editor previews the destination and lists properties scheduled for removal.
+Edited properties drive the filename and folder rules; properties required by a new
 destination appear in the editor. Click **Assign note type** to apply the edit.
 Cancel or close the editor to leave the note unchanged. Validation errors and
 filename collisions keep the editor open with your entries intact.
 
-The note type field is always set to the selected note type. Adding missing fields leaves
-existing values intact, including empty values. Inherited fields and fields from
+The note type property is always set to the selected note type. Adding missing properties leaves
+existing values intact, including empty values. Inherited properties and properties from
 remaining contextual classes count as part of the schema. "Even if not empty"
-deletes fields outside that schema even when they contain values. "Never: preserve all fields" retains existing
-fields except those explicitly selected for deletion, while updating the note type field. Schema or alphabetical sorting reorders
-the complete frontmatter; unsorted insertion arranges only new fields in schema
+deletes properties outside that schema even when they contain values. "Never: preserve all properties" retains existing
+properties except those explicitly selected for deletion, while updating the note type property. Schema or alphabetical sorting reorders
+all properties; unsorted insertion arranges only new properties in schema
 order at the selected end.
 
-Click **Review fields** to save every option, including the selected note type, in
+Click **Review properties** to save every option, including the selected note type, in
 `data.json` under `noteTypeAssignment`. These choices are restored after restarting
-Obsidian, even if you subsequently cancel the field editor. Cancelling the options
+Obsidian, even if you subsequently cancel the property editor. Cancelling the options
 dialog discards its changes. If the
 remembered note type is no longer available, the dialog selects the current note type
 when available, otherwise the first available note type.
@@ -496,18 +503,18 @@ Assignment replaces the explicit note type selection, including an existing list
 the selected note type. Tag and bookmark bindings remain applicable, and global classes
 follow the selected integration's rules. Folder bindings are evaluated at the destination; disabling location changes retains
 the current folder's bindings. Tags that bind classes are preserved even when
-not declared as schema fields. Neither tags nor external binding rules are
+not declared as schema properties. Neither tags nor external binding rules are
 silently rewritten to force a note into only one class.
 
-The command checks the destination before updating metadata. A collision stops
-the assignment. The move must succeed before metadata removal begins. If the
-metadata write fails or the note/schema changes during preparation, the command
+The command checks the destination before updating properties. A collision stops
+the assignment. The move must succeed before property removal begins. If the
+property write fails or the note/schema changes during preparation, the command
 attempts to restore the original location and reports any restoration failure.
-Creation and single-note assignment share `TypedNoteFieldsModal`, `TypedNoteFieldService`,
+Creation and single-note assignment share `TypedNotePropertiesModal`, `TypedNotePropertyService`,
 and `TypedNoteFilePickerModal`. Assignment, reshelving, and vault curation use
-`TypedNoteUpdateService` for planning and guarded relocation; metadata removal and
-ordering stay in `FrontmatterService`. Cleanup's interactive
-preview applies only to the exact metadata snapshot the user reviewed.
+`TypedNoteUpdateService` for planning and guarded relocation; property removal and
+ordering stay in `NotePropertiesService`. Cleanup's interactive
+preview applies only to the exact property values the user reviewed.
 
 ### Vault: Bulk assign note type
 
@@ -515,7 +522,7 @@ Assigns a chosen note type to a scoped set of notes in one operation, with a per
 
 **Step 1 — Configure**
 
-- **Note type** — the note type value that will be written into the note type field of every matched file.
+- **Note type** — the note type value that will be written into the note type property of every matched file.
 
 *Scope*
 - **Directory** — vault-relative folder to operate on, with autocomplete. Leave blank for the vault root.
@@ -526,8 +533,8 @@ Assigns a chosen note type to a scoped set of notes in one operation, with a per
 - **Exclude pattern** — regex that file paths must not match (e.g. `^system/`). Leave blank to exclude none.
 
 *Post-assign operations* (all default to on)
-- **Clean frontmatter** — standard (add missing, preserve everything else) or strict (add missing, remove undefined).
-- **Sort frontmatter** — schema order or alphabetical. When clean is also enabled, sorting is folded into the same pass.
+- **Clean properties** — standard (add missing, remove empty properties outside the schema) or strict (add missing, remove all properties outside the schema).
+- **Sort properties** — schema order or alphabetical. When clean is also enabled, sorting is folded into the same pass.
 - **Reshelve files** — move each file according to its new note type's path rules.
 - **Rename files when reshelving** — apply current filename rules; enabled by
   default. Turn off to preserve current filenames and skip missing-title prompts.
@@ -543,9 +550,9 @@ Clicking **Assign** commits the operation on the checked files only.
 
 ---
 
-### Vault: Bulk curate typed note metadata
+### Vault: Bulk curate typed note properties
 
-Batch-applies any combination of field addition, purging, sorting, and reshelving
+Batch-applies any combination of property addition, purging, sorting, and reshelving
 across Markdown (`.md`) and Quarto (`.qmd`) notes. A configuration dialog lets you
 specify:
 
@@ -561,44 +568,44 @@ specify:
 
 **Operations** (enable any combination)
 
-- **Add missing schema fields** — insert absent fields using schema defaults,
+- **Add missing schema properties** — insert absent properties using schema defaults,
   without replacing existing values. Enabled by default.
-- **Purge fields outside schema** — **Never**, **Empty fields only (standard)**
-  (the default), or **All fields (strict)**. Strict also removes populated fields
+- **Purge properties outside schema** — **Never**, **Empty properties only (standard)**
+  (the default), or **All properties (strict)**. Strict also removes populated properties
   outside the schema.
-- **Purge all empty fields** — remove empty fields even when declared by the
-  schema. Disabled by default. Protected fields are retained, and an incomplete
-  schema prevents removal of unknown fields.
-- **Sort frontmatter** — schema order or alphabetical.
+- **Purge all empty properties** — remove empty properties even when declared by the
+  schema. Disabled by default. Protected properties are retained, and an incomplete
+  schema prevents removal of unknown properties.
+- **Sort properties** — schema order or alphabetical.
 - **Reshelve files** — move each note according to its note type's path rules.
 - **Rename files when reshelving** — apply current filename rules; enabled by
   default. Turn off to preserve current filenames and skip missing-title prompts.
 
 Common configurations:
 
-| Operation | Add missing schema fields | Purge fields outside schema | Purge all empty fields |
+| Operation | Add missing schema properties | Purge properties outside schema | Purge all empty properties |
 |---|---|---|---|
 | Add only | On | Never | Off |
-| Purge empty fields outside the schema only | Off | Empty fields only | Off |
-| Purge all fields outside the schema only | Off | All fields | Off |
-| Purge all empty fields, including schema fields | Off | Never | On |
-| Standard clean (default) | On | Empty fields only | Off |
-| Strict clean | On | All fields | Off |
+| Purge empty properties outside the schema only | Off | Empty properties only | Off |
+| Purge all properties outside the schema only | Off | All properties | Off |
+| Purge all empty properties, including schema properties | Off | Never | On |
+| Standard clean (default) | On | Empty properties only | Off |
+| Strict clean | On | All properties | Off |
 
 Sorting and reshelving can be added to any configuration. For sorting alone,
-turn off addition and both purge options. Leave reshelving off for metadata-only
+turn off addition and both purge options. Leave reshelving off for properties-only
 processing.
 
-When addition and purging are combined, only originally absent fields receive
-defaults, and empty schema defaults are omitted when **Purge all empty fields**
+When addition and purging are combined, only originally absent properties receive
+defaults, and empty schema defaults are omitted when **Purge all empty properties**
 is enabled. Existing empty values are removed rather than replaced with defaults.
 Nulls, blank strings, empty lists and objects, and lists containing only null or
 blank values count as empty; `0` and `false` do not. The note-type property and
 tags used to bind a schema are protected from purging.
 
-Click **Run** to apply the selected operations. The final notice reports fields
+Click **Run** to apply the selected operations. The final notice reports properties
 added and purged, files sorted and reshelved, and any errors. Cancel leaves notes
-unchanged. The command retains its existing ID, so assigned hotkeys continue to work.
+unchanged.
 
 ---
 
@@ -618,23 +625,23 @@ Closes all open tabs except one and collapses the file explorer. A quick reset t
 | **Note types path** | Vault folder containing note type definitions. Each definition is a Markdown note. Leave empty to read from the selected integration. | *(auto)* |
 | **Fallback note types path** | Standalone schema folder when no Note types path is set. | `system/schema/note-types` |
 
-### Field names
+### Property names
 
 | Setting | Description | Default |
 |---|---|---|
-| **Note type field** | Frontmatter field that records the note type. Read from the selected integration; standalone defaults to `fileClass`. | *(auto)* |
-| **Title field** | Frontmatter field used as the human-readable title of a note. Referenced as `{{ title }}` in path and filename templates. | `title` |
+| **Note type property** | Property that records the note type. Read from the selected integration; standalone defaults to `fileClass`. | *(auto)* |
+| **Title property** | Property used as the human-readable title of a note. Referenced as `{{ title }}` in path and filename templates. | `title` |
 
 ### Behaviour
 
 | Setting | Description | Default |
 |---|---|---|
 | **Wrap around navigation** | When navigating past the last note of a note type, wrap to the first (and vice versa). | On |
-| **Default field sort** | Sort order used by *Note file: Sort frontmatter* and the non-interactive clean commands. | Schema order |
+| **Default property sort** | Sort order used by *Note properties: Sort* and the non-interactive clean commands. | Schema order |
 | **Typed note list sort direction** | Order for note lists in *Navigate: Open typed note by type* and navigation. Descending puts the most recent date-prefixed filenames first. | Descending |
-| **Maximum title length** | Maximum characters taken from the title field when constructing filenames. Longer titles are truncated at this limit. | `120` |
-| **Date format** | Moment.js format string for date fields written into new notes. | `YYYY-MM-DDTHH:mm` |
-| **Date prefix source fields** | Frontmatter fields checked (in order) for the date used in filename prefixes when reshelving. Falls back to file creation time. One field per line. | `date-indexed`, `date-created`, `created-date`, `created`, `date` |
+| **Maximum title length** | Maximum characters taken from the title property when constructing filenames. Longer titles are truncated at this limit. | `120` |
+| **Date format** | Moment.js format string for date properties written into new notes. | `YYYY-MM-DDTHH:mm` |
+| **Date prefix source properties** | Properties checked (in order) for the date used in filename prefixes when reshelving. Falls back to file creation time. One property per line. | `date-indexed`, `date-created`, `created-date`, `created`, `date` |
 
 ### Typed note catalog defaults
 
@@ -644,7 +651,7 @@ Pre-filled defaults for the *Note type: Create catalog* command's dialog, overri
 |---|---|---|
 | **Catalog directory** | Vault folder for new `.base` catalog files. Use `{{ note-type }}` to insert the note type name. Leave blank for vault root. | *(root)* |
 | **Catalog filename** | Filename template for new catalog files. | `{{ note-type }}.base` |
-| **Remap field names to display names** | Automatically convert schema field names to sentence-case column headers in catalogs. | On |
+| **Remap property names to display names** | Automatically convert schema property names to sentence-case column headers in catalogs. | On |
 | **Include "date created" column** | Add a `file.ctime` column to new catalogs, with configurable display name. | On / `Date file created` |
 | **Include "date modified" column** | Add a `file.mtime` column to new catalogs, with configurable display name. | On / `Date file modified` |
 
@@ -652,7 +659,7 @@ Pre-filled defaults for the *Note type: Create catalog* command's dialog, overri
 
 Controls which vault folder a typed note is filed into, based on its note type value. Each mapping is a **[regex pattern, LiquidJS template]** pair. The first pattern that matches the note type value wins.
 
-Regex capture groups are available as `$1`, `$2`, etc. All frontmatter fields are available as template variables.
+Regex capture groups are available as `$1`, `$2`, etc. All properties are available as template variables.
 
 **Examples**
 
@@ -665,7 +672,7 @@ Mappings can be reordered by drag-and-drop. The default maps every note type to 
 
 ### Filename mappings
 
-Controls how typed notes are named, based on their note type. Same **[regex pattern, LiquidJS template]** structure as path mappings. `{{ date }}` expands to a `YYYYMMDDTHHmm` timestamp; all frontmatter fields are available as variables.
+Controls how typed notes are named, based on their note type. Same **[regex pattern, LiquidJS template]** structure as path mappings. `{{ date }}` expands to a `YYYYMMDDTHHmm` timestamp; all properties are available as variables.
 
 **Examples**
 
@@ -678,9 +685,9 @@ Controls how typed notes are named, based on their note type. Same **[regex patt
 The full [LiquidJS template syntax](https://liquidjs.com/tutorials/intro-to-liquid.html) is available:
 
 ```
-{{ field }}                                        — field value
-{{ field | default: "fallback" }}                  — fallback when field is absent
-{% if field %}/{{ field }}{% endif %}              — include only when present
+{{ property }}                                        — property value
+{{ property | default: "fallback" }}                  — fallback when property is absent
+{% if property %}/{{ property }}{% endif %}              — include only when present
 {% if flag %}archived/{% else %}live/{% endif %}   — conditional branch
 {% if tag %}[{{ tag }}]{% endif %}                 — surround value in brackets
 ```

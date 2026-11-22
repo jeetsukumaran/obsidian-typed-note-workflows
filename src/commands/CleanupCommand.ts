@@ -1,66 +1,70 @@
-import { App, Notice } from "obsidian";
+import { App, Notice, TFile } from "obsidian";
 import {
     TypedNoteWorkflowsSettings,
     CleanupOptions,
     DEFAULT_CLEANUP_OPTIONS,
 } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { FrontmatterService } from "../services/FrontmatterService";
+import { NotePropertiesService } from "../services/NotePropertiesService";
 import { StringSuggesterModal, ConfirmModal } from "../modals";
-import { getActiveFileWithMeta, formatValueForDisplay } from "../utils/helpers";
+import { getFileWithProperties, formatValueForDisplay } from "../utils/helpers";
 
 /**
- * Sort frontmatter fields (using default from settings)
+ * Sort properties (using default from settings)
  */
-export async function sortFrontmatter(
+export async function sortProperties(
     app: App,
     settings: TypedNoteWorkflowsSettings,
-    frontmatterService: FrontmatterService
+    notePropertiesService: NotePropertiesService,
+    targetFile?: TFile
 ): Promise<void> {
-    const result = getActiveFileWithMeta(app);
+    const result = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!result) return;
 
-    await frontmatterService.sortFrontmatter(result.file, "default");
+    await notePropertiesService.sortProperties(result.file, "default");
 }
 
 /**
- * Sort frontmatter fields according to schema order
+ * Sort properties according to schema order
  */
-export async function sortFrontmatterSchema(
+export async function sortPropertiesSchema(
     app: App,
     settings: TypedNoteWorkflowsSettings,
-    frontmatterService: FrontmatterService
+    notePropertiesService: NotePropertiesService,
+    targetFile?: TFile
 ): Promise<void> {
-    const result = getActiveFileWithMeta(app);
+    const result = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!result) return;
 
-    await frontmatterService.sortFrontmatter(result.file, "schema");
+    await notePropertiesService.sortProperties(result.file, "schema");
 }
 
 /**
- * Sort frontmatter fields alphabetically
+ * Sort properties alphabetically
  */
-export async function sortFrontmatterAlphabetical(
+export async function sortPropertiesAlphabetical(
     app: App,
     settings: TypedNoteWorkflowsSettings,
-    frontmatterService: FrontmatterService
+    notePropertiesService: NotePropertiesService,
+    targetFile?: TFile
 ): Promise<void> {
-    const result = getActiveFileWithMeta(app);
+    const result = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!result) return;
 
-    await frontmatterService.sortFrontmatter(result.file, "alphabetical");
+    await notePropertiesService.sortProperties(result.file, "alphabetical");
 }
 
 /**
- * Clean frontmatter with interactive profile selection
+ * Clean properties with interactive profile selection
  */
-export async function cleanFrontmatterInteractive(
+export async function cleanPropertiesInteractive(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService,
-    frontmatterService: FrontmatterService
+    notePropertiesService: NotePropertiesService,
+    targetFile?: TFile
 ): Promise<void> {
-    const result = getActiveFileWithMeta(app);
+    const result = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!result) return;
 
     const { file } = result;
@@ -89,30 +93,30 @@ export async function cleanFrontmatterInteractive(
     switch (selectedOption) {
         case "Sort alphabetical":
             options = {
-                preserveDefinedFields: true,
-                removeUndefinedFields: false,
-                addMissingFields: false,
-                removeEmptyUndefinedFields: false,
+                preserveDefinedProperties: true,
+                removeUndefinedProperties: false,
+                addMissingProperties: false,
+                removeEmptyUndefinedProperties: false,
                 sortMode: "alphabetical",
             };
             break;
 
         case "Sort following schema":
             options = {
-                preserveDefinedFields: true,
-                removeUndefinedFields: false,
-                addMissingFields: false,
-                removeEmptyUndefinedFields: false,
+                preserveDefinedProperties: true,
+                removeUndefinedProperties: false,
+                addMissingProperties: false,
+                removeEmptyUndefinedProperties: false,
                 sortMode: "schema",
             };
             break;
 
         case "Ensure schema (default sort)":
             options = {
-                preserveDefinedFields: true,
-                removeUndefinedFields: false,
-                addMissingFields: true,
-                sortMode: settings.defaultFieldSort,
+                preserveDefinedProperties: true,
+                removeUndefinedProperties: false,
+                addMissingProperties: true,
+                sortMode: settings.defaultPropertySort,
             };
             break;
 
@@ -120,9 +124,9 @@ export async function cleanFrontmatterInteractive(
             const sortMode = await getSortModeChoice(app);
             if (sortMode === null) return;
             options = {
-                preserveDefinedFields: true,
-                removeUndefinedFields: false,
-                addMissingFields: true,
+                preserveDefinedProperties: true,
+                removeUndefinedProperties: false,
+                addMissingProperties: true,
                 sortMode,
             };
             break;
@@ -130,10 +134,10 @@ export async function cleanFrontmatterInteractive(
 
         case "Enforce schema (default sort)":
             options = {
-                preserveDefinedFields: true,
-                removeUndefinedFields: true,
-                addMissingFields: true,
-                sortMode: settings.defaultFieldSort,
+                preserveDefinedProperties: true,
+                removeUndefinedProperties: true,
+                addMissingProperties: true,
+                sortMode: settings.defaultPropertySort,
             };
             break;
 
@@ -141,9 +145,9 @@ export async function cleanFrontmatterInteractive(
             const sortMode = await getSortModeChoice(app);
             if (sortMode === null) return;
             options = {
-                preserveDefinedFields: true,
-                removeUndefinedFields: true,
-                addMissingFields: true,
+                preserveDefinedProperties: true,
+                removeUndefinedProperties: true,
+                addMissingProperties: true,
                 sortMode,
             };
             break;
@@ -157,20 +161,20 @@ export async function cleanFrontmatterInteractive(
             return;
     }
 
-    // Analyze and confirm if deleting non-empty fields
-    const plan = await frontmatterService.prepareCleanup(file, options);
+    // Analyze and confirm if deleting non-empty properties
+    const plan = await notePropertiesService.prepareCleanup(file, options);
     const { analysis } = plan;
     const nonEmptyDeletions = analysis.toRemove.filter((item) => !item.isEmpty);
 
     if (nonEmptyDeletions.length > 0) {
-        const fieldList = nonEmptyDeletions
+        const propertyList = nonEmptyDeletions
             .map((item) => `• ${item.key}: ${formatValueForDisplay(item.value)}`)
             .join("\n");
 
         const confirmModal = new ConfirmModal(
             app,
-            `Delete ${nonEmptyDeletions.length} field(s) with values?`,
-            `The following fields will be permanently deleted:\n\n${fieldList}`,
+            `Delete ${nonEmptyDeletions.length} properties with values?`,
+            `The following properties will be permanently deleted:\n\n${propertyList}`,
             "Delete",
             "Cancel"
         );
@@ -178,56 +182,58 @@ export async function cleanFrontmatterInteractive(
         if (!confirm) return;
     }
 
-    await frontmatterService.applyPreparedEdit(file, plan.prepared);
-    if (!plan.resolution.schemaComplete) new Notice(`Unknown fields preserved: ${plan.resolution.issues.join("; ")}`);
+    await notePropertiesService.applyPreparedEdit(file, plan.prepared);
+    if (!plan.resolution.schemaComplete) new Notice(`Unknown properties preserved: ${plan.resolution.issues.join("; ")}`);
     showCleanupStats(plan.stats, options.sortMode);
 }
 
 /**
- * Clean frontmatter with standard (inclusive) options
+ * Clean properties with standard (inclusive) options
  */
-export async function cleanFrontmatterStandard(
+export async function cleanPropertiesStandard(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService,
-    frontmatterService: FrontmatterService
+    notePropertiesService: NotePropertiesService,
+    targetFile?: TFile
 ): Promise<void> {
-    const result = getActiveFileWithMeta(app);
+    const result = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!result) return;
 
     const { file } = result;
 
     const options: CleanupOptions = {
         ...DEFAULT_CLEANUP_OPTIONS,
-        sortMode: settings.defaultFieldSort,
+        sortMode: settings.defaultPropertySort,
     };
 
-    const stats = await frontmatterService.cleanFrontmatter(file, options);
+    const stats = await notePropertiesService.cleanProperties(file, options);
     showCleanupStats(stats, options.sortMode);
 }
 
 /**
- * Clean frontmatter with strict (exclusive) options
+ * Clean properties with strict (exclusive) options
  */
-export async function cleanFrontmatterStrict(
+export async function cleanPropertiesStrict(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService,
-    frontmatterService: FrontmatterService
+    notePropertiesService: NotePropertiesService,
+    targetFile?: TFile
 ): Promise<void> {
-    const result = getActiveFileWithMeta(app);
+    const result = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!result) return;
 
     const { file } = result;
 
     const options: CleanupOptions = {
-        preserveDefinedFields: true,
-        removeUndefinedFields: true,
-        addMissingFields: true,
-        sortMode: settings.defaultFieldSort,
+        preserveDefinedProperties: true,
+        removeUndefinedProperties: true,
+        addMissingProperties: true,
+        sortMode: settings.defaultPropertySort,
     };
 
-    const stats = await frontmatterService.cleanFrontmatter(file, options);
+    const stats = await notePropertiesService.cleanProperties(file, options);
     showCleanupStats(stats, options.sortMode);
 }
 
@@ -241,7 +247,7 @@ async function getSortModeChoice(
     const sortSuggester = new StringSuggesterModal(
         app,
         sortOptions,
-        "Select field sort order"
+        "Select property sort order"
     );
     const sortChoice = await sortSuggester.openAndGetValue();
     if (!sortChoice) return null;
@@ -266,32 +272,32 @@ async function getCustomCleanupOptions(
     settings: TypedNoteWorkflowsSettings
 ): Promise<CleanupOptions> {
     const options: CleanupOptions = {
-        preserveDefinedFields: true,
-        removeUndefinedFields: false,
-        addMissingFields: true,
-        sortMode: settings.defaultFieldSort,
+        preserveDefinedProperties: true,
+        removeUndefinedProperties: false,
+        addMissingProperties: true,
+        sortMode: settings.defaultPropertySort,
     };
 
     const q1 = new ConfirmModal(
         app,
-        "Preserve defined fields?",
-        "Keep fields defined in note type schema even if empty?"
+        "Preserve defined properties?",
+        "Keep properties defined in note type schema even if empty?"
     );
-    options.preserveDefinedFields = await q1.openAndGetValue();
+    options.preserveDefinedProperties = await q1.openAndGetValue();
 
     const q2 = new ConfirmModal(
         app,
-        "Remove undefined fields?",
-        "Delete fields NOT in note type schema (even if they have values)?"
+        "Remove undefined properties?",
+        "Delete properties NOT in note type schema (even if they have values)?"
     );
-    options.removeUndefinedFields = await q2.openAndGetValue();
+    options.removeUndefinedProperties = await q2.openAndGetValue();
 
     const q3 = new ConfirmModal(
         app,
-        "Add missing fields?",
-        "Add fields from note type schema that are missing?"
+        "Add missing properties?",
+        "Add properties from note type schema that are missing?"
     );
-    options.addMissingFields = await q3.openAndGetValue();
+    options.addMissingProperties = await q3.openAndGetValue();
 
     const sortMode = await getSortModeChoice(app);
     if (sortMode !== null) {

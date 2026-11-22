@@ -16,10 +16,10 @@ const pluginSource = (await build({
 })).outputFiles[0].text;
 
 const commands = [
-    ["insert-missing-frontmatter-alphabetical", "Note file: Insert missing frontmatter (alphabetical)"],
-    ["insert-missing-frontmatter-schema", "Note file: Insert missing frontmatter (schema order)"],
-    ["append-missing-frontmatter", "Note file: Append missing frontmatter"],
-    ["prepend-missing-frontmatter", "Note file: Prepend missing frontmatter"],
+    ["insert-missing-properties-alphabetical", "Note properties: Insert missing (alphabetical)"],
+    ["insert-missing-properties-schema", "Note properties: Insert missing (schema order)"],
+    ["append-missing-properties", "Note properties: Append missing"],
+    ["prepend-missing-properties", "Note properties: Prepend missing"],
 ];
 
 const schema = {
@@ -95,7 +95,7 @@ async function fixture({
                 assert.equal(target, file);
                 if (failure) throw failure;
                 const next = globalThis.structuredClone(current);
-                assert.equal(callback(next), undefined, "frontmatter callback must be synchronous");
+                assert.equal(callback(next), undefined, "properties callback must be synchronous");
                 current = next;
                 writes.push(next);
             },
@@ -158,20 +158,20 @@ const expectedOrders = [
 ];
 
 for (const [index, [id, name]] of commands.entries()) {
-    test(`${name}: adds defaults and produces the requested complete field order`, async () => {
-        const env = await fixture({ settings: { defaultFieldSort: index === 0 ? "schema" : "alphabetical" } });
+    test(`${name}: adds defaults and produces the requested complete property order`, async () => {
+        const env = await fixture({ settings: { defaultPropertySort: index === 0 ? "schema" : "alphabetical" } });
         await env.run(id);
         assert.deepEqual(Object.keys(env.frontmatter), expectedOrders[index]);
         assert.deepEqual(env.frontmatter, { ...original, ...additions });
         assert.equal(env.writes.length, 1, "addition and ordering share one atomic update");
-        assert.match(env.notices.at(-1), /Added 5 missing front matter field\(s\)/);
+        assert.match(env.notices.at(-1), /Added 5 missing properties/);
 
         const firstResult = Object.entries(env.frontmatter);
         await env.run(id);
         assert.deepEqual(Object.entries(env.frontmatter), firstResult, "repeated execution is idempotent");
     });
 
-    test(`${name}: preserves present values, including empty schema and extra fields`, async () => {
+    test(`${name}: preserves present values, including empty schema and extra properties`, async () => {
         const values = {
             fileClass: "article", status: null, title: "", author: false,
             rating: 0, flags: [], reviewed: false, created: "2001-01-01",
@@ -224,7 +224,7 @@ test("does not insert presets when the note type definition is unavailable", asy
     assert.deepEqual(env.frontmatter, original);
 });
 
-test("only schema declarations provide fields, even when presets contain the same name", async () => {
+test("only schema declarations provide properties, even when presets contain the same name", async () => {
     const env = await fixture({ frontmatter: { fileClass: "article" } });
     await env.run(commands[2][0]);
     assert.equal(env.frontmatter.status, null, "Select comes from the schema; presets are ignored");
@@ -232,7 +232,7 @@ test("only schema declarations provide fields, even when presets contain the sam
 
 test("uses configured note type aliases and updated settings", async () => {
     const env = await fixture({ frontmatter: { kind: "article" } });
-    env.plugin.settings.fields.noteType = "kind";
+    env.plugin.settings.propertyNames.noteType = "kind";
     await env.plugin.saveSettings();
     await env.run(commands[2][0]);
     assert.equal(env.frontmatter.author, "");
@@ -254,7 +254,7 @@ test("uses Metadata Menu's configured note type alias", async () => {
     assert.equal(env.frontmatter.author, "");
 });
 
-test("treats prototype property names as ordinary frontmatter keys", async () => {
+test("treats prototype property names as ordinary property keys", async () => {
     const env = await fixture({ frontmatter: JSON.parse('{"fileClass":"special","__proto__":{"keep":true}}'), schemas: { special: { fields: [
         { name: "__proto__", type: "Input" },
         { name: "constructor", type: "Input" },
@@ -279,7 +279,7 @@ test("rejects missing active files and unsupported file types without writing", 
     }
 });
 
-test("accepts Quarto notes like the existing frontmatter commands", async () => {
+test("accepts Quarto notes like the existing properties commands", async () => {
     const env = await fixture({ extension: "qmd" });
     await env.run(commands[2][0]);
     assert.equal(env.frontmatter.author, "");
@@ -291,5 +291,5 @@ test("reports failed updates without a success notice or partial changes", async
     assert.deepEqual(env.frontmatter, original);
     assert.equal(env.writes.length, 0);
     assert.equal(env.errors.length, 1);
-    assert.deepEqual(env.notices, ["Error inserting missing front matter: Invalid YAML"]);
+    assert.deepEqual(env.notices, ["Error inserting missing properties: Invalid YAML"]);
 });

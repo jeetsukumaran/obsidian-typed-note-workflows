@@ -53,24 +53,24 @@ export class AssignNoteTypeModal extends Modal {
             .addToggle(toggle => toggle.setValue(this.options.autoReshelve).onChange(value => { this.options.autoReshelve = value; }))
             .setDisabled(!this.options.updateFileLocation);
 
-        new Setting(contentEl).setName("Metadata").setHeading();
+        new Setting(contentEl).setName("Properties").setHeading();
         new Setting(contentEl)
-            .setName("Add missing fields")
-            .setDesc("Add defaults from the complete new schema. Preserve values in fields already present.")
-            .addToggle(toggle => toggle.setValue(this.options.addMissingFields).onChange(value => { this.options.addMissingFields = value; }));
+            .setName("Add missing properties")
+            .setDesc("Add defaults from the complete new schema. Preserve values in properties already present.")
+            .addToggle(toggle => toggle.setValue(this.options.addMissingProperties).onChange(value => { this.options.addMissingProperties = value; }));
         new Setting(contentEl)
-            .setName("Remove fields outside the new schema")
-            .setDesc("Keep fields required by inherited and contextual classes. The note type field and tags that bind classes are retained.")
+            .setName("Remove properties outside the new schema")
+            .setDesc("Keep properties required by inherited and contextual classes. The note type property and tags that bind classes are retained.")
             .addDropdown(dropdown => dropdown
                 .addOption("empty", "Only if empty")
                 .addOption("all", "Even if not empty")
-                .addOption("never", "Never: preserve all fields")
-                .setValue(this.options.removeFields)
-                .onChange(value => { this.options.removeFields = value as NoteTypeAssignmentOptions["removeFields"]; }));
+                .addOption("never", "Never: preserve all properties")
+                .setValue(this.options.removeProperties)
+                .onChange(value => { this.options.removeProperties = value as NoteTypeAssignmentOptions["removeProperties"]; }));
 
         let positionRow: Setting;
         new Setting(contentEl)
-            .setName("Sort fields")
+            .setName("Sort properties")
             .addDropdown(dropdown => dropdown
                 .addOption("schema", "Following schema")
                 .addOption("alphabetical", "Alphabetically")
@@ -81,17 +81,17 @@ export class AssignNoteTypeModal extends Modal {
                     positionRow.settingEl.toggle(value === "none");
                 }));
         positionRow = new Setting(contentEl)
-            .setName("New fields")
-            .setDesc("Preserve the order of existing fields and place new fields at the selected end.")
+            .setName("New properties")
+            .setDesc("Preserve the order of existing properties and place new properties at the selected end.")
             .addDropdown(dropdown => dropdown
                 .addOption("append", "Appended")
                 .addOption("prepend", "Prepended")
-                .setValue(this.options.newFieldsPosition)
-                .onChange(value => { this.options.newFieldsPosition = value as NoteTypeAssignmentOptions["newFieldsPosition"]; }));
+                .setValue(this.options.newPropertiesPosition)
+                .onChange(value => { this.options.newPropertiesPosition = value as NoteTypeAssignmentOptions["newPropertiesPosition"]; }));
         positionRow.settingEl.toggle(this.options.sortMode === "none");
 
         new Setting(contentEl)
-            .addButton(button => button.setButtonText("Review fields").setCta().onClick(() => {
+            .addButton(button => button.setButtonText("Review properties").setCta().onClick(() => {
                 if (!this.noteTypeNames.includes(this.options.targetNoteType)) return;
                 this.submitted = true;
                 this.close();

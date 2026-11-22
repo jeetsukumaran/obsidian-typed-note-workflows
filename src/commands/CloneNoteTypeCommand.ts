@@ -10,13 +10,13 @@ import { ensureFolderExists } from "../utils/pathUtils";
  *
  * Flow:
  *  1. Suggest-modal: pick the source note type to clone from.
- *  2. Clone modal: set a name, select / rename / reorder fields.
- *  3. Create the new fileClass `.md` file and populate its frontmatter via
+ *  2. Clone modal: set a name, select / rename / reorder properties.
+ *  3. Create the new fileClass `.md` file and populate its properties via
  *     Obsidian's `processFrontMatter` — the same mechanism Metadata Menu
  *     itself uses to write fileClass definitions.
  *
  * The Metadata Menu public API (`MetadataMenu.api`) is used where it covers
- * the required functionality (field-value operations).  Cloning a fileClass
+ * the required functionality (property-value operations).  Cloning a fileClass
  * definition is not part of that API, so we write the file directly.
  */
 export async function cloneNoteType(
@@ -37,9 +37,9 @@ export async function cloneNoteType(
         const sourceName = await suggester.openAndGetValue();
         if (!sourceName) return;
 
-        const sourceFields = noteTypeService.getNoteTypeFieldDefinitions(sourceName);
-        if (!sourceFields || sourceFields.length === 0) {
-            new Notice(`"${sourceName}" has no field definitions to clone.`);
+        const sourceProperties = noteTypeService.getNoteTypePropertyDefinitions(sourceName);
+        if (!sourceProperties || sourceProperties.length === 0) {
+            new Notice(`"${sourceName}" has no property definitions to clone.`);
             return;
         }
 
@@ -47,7 +47,7 @@ export async function cloneNoteType(
         const modal = new CloneNoteTypeModal(
             app,
             sourceName,
-            sourceFields,
+            sourceProperties,
             noteTypeNames
         );
         const result = await modal.openAndGetValue();
@@ -66,14 +66,14 @@ export async function cloneNoteType(
 
         await ensureFolderExists(app, noteTypesPath);
 
-        // Create the file with empty frontmatter; MM convention is "---\n---"
+        // Create the file with empty properties; MM convention is "---\n---"
         const newFile = await app.vault.create(newFilePath, "---\n---\n");
 
-        // Write field definitions via Obsidian's processFrontMatter —
+        // Write property definitions via Obsidian's processFrontMatter —
         // the same mechanism Metadata Menu uses internally.
         await app.fileManager.processFrontMatter(newFile, (fm: Record<string, unknown>) => {
-            fm["fields"] = result.fields;
-            fm["fieldsOrder"] = result.fieldsOrder;
+            fm["fields"] = result.properties;
+            fm["fieldsOrder"] = result.propertyOrder;
         });
 
         new Notice(`Cloned "${sourceName}" → "${result.newName}"`);

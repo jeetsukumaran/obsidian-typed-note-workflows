@@ -2,7 +2,7 @@ import { App, TFile, TFolder } from "obsidian";
 import { TypedNoteWorkflowsSettings } from "../types";
 import { stringList } from "../schema/definitions";
 import { ensureFolderExists } from "../utils/pathUtils";
-import { FrontmatterService } from "./FrontmatterService";
+import { NotePropertiesService } from "./NotePropertiesService";
 import { NoteTypeService, SchemaPlugin } from "./NoteTypeService";
 
 interface FileEdit {
@@ -33,7 +33,7 @@ export class NoteTypeRenameService {
         private app: App,
         private settings: TypedNoteWorkflowsSettings,
         private noteTypes: NoteTypeService,
-        private metadata: FrontmatterService,
+        private noteProperties: NotePropertiesService,
         private saveSettings: () => Promise<void>,
     ) {}
 
@@ -75,7 +75,7 @@ export class NoteTypeRenameService {
         const context = this.context();
         const sourcePath = definition.path;
         const destination = `${this.noteTypes.getNoteTypesPath()}/${newName}.md`;
-        const keys = new Set([this.noteTypes.getNoteTypeFieldName()]);
+        const keys = new Set([this.noteTypes.getNoteTypePropertyName()]);
         const alias = provider?.settings?.fileClassAlias;
         if (provider) keys.add(typeof alias === "string" && alias ? alias : "fileClass");
         const edits: FileEdit[] = [];
@@ -95,7 +95,7 @@ export class NoteTypeRenameService {
         const settingsEdits = this.settingsEdits(provider, oldName, newName);
         const assertContext = () => {
             if (context !== this.context() || provider !== this.noteTypes.getSchemaProviderForEdits()) {
-                throw new Error("Schema source, folder, or note type field changed during rename. Run the command again.");
+                throw new Error("Schema source, folder, or note type property changed during rename. Run the command again.");
             }
         };
         assertContext();
@@ -116,7 +116,7 @@ export class NoteTypeRenameService {
             moved = true;
             for (const edit of edits) {
                 assertContext();
-                await this.metadata.applyFieldPatch(edit.file, edit.file === definition ? destination : edit.path, edit.before, edit.after);
+                await this.noteProperties.applyPropertyPatch(edit.file, edit.file === definition ? destination : edit.path, edit.before, edit.after);
                 completed.push(edit);
             }
             for (const edit of settingsEdits) {
@@ -140,7 +140,7 @@ export class NoteTypeRenameService {
         } catch (error) {
             const failures: string[] = [];
             for (const edit of [...completed].reverse()) {
-                try { await this.metadata.applyFieldPatch(edit.file, edit.file === definition ? destination : edit.path, edit.after, edit.before); }
+                try { await this.noteProperties.applyPropertyPatch(edit.file, edit.file === definition ? destination : edit.path, edit.after, edit.before); }
                 catch (rollbackError) { failures.push(`${edit.file.path}: ${message(rollbackError)}`); }
             }
             if (moved || definition.path === destination) {
@@ -158,13 +158,13 @@ export class NoteTypeRenameService {
     }
 
     private context(): string {
-        return JSON.stringify([this.noteTypes.getSource(), this.noteTypes.getNoteTypesPath(), this.noteTypes.getNoteTypeFieldName(),
+        return JSON.stringify([this.noteTypes.getSource(), this.noteTypes.getNoteTypesPath(), this.noteTypes.getNoteTypePropertyName(),
             this.noteTypes.getSchemaProviderForEdits()?.settings?.fileClassAlias]);
     }
 
     private async read(file: TFile): Promise<Record<string, unknown>> {
-        try { return await this.metadata.readFrontmatter(file); }
-        catch (error) { throw new Error(`Cannot read metadata in ${file.path}: ${message(error)}`); }
+        try { return await this.noteProperties.readProperties(file); }
+        catch (error) { throw new Error(`Cannot read properties in ${file.path}: ${message(error)}`); }
     }
 
     private renameDeclarations(file: TFile, fm: Record<string, unknown>, keys: Set<string>, oldName: string, newName: string): Record<string, unknown> {

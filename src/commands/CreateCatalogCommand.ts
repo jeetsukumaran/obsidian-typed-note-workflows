@@ -1,5 +1,5 @@
 import { App, Modal, Notice, Setting, TFile } from "obsidian";
-import { TypedNoteWorkflowsSettings, FieldDefinition, CatalogTimestampField } from "../types";
+import { TypedNoteWorkflowsSettings, PropertyDefinition, CatalogTimestampProperty } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
 import { ensureFolderExists, liquidEngine } from "../utils/pathUtils";
 import { openFile } from "../utils/helpers";
@@ -7,15 +7,15 @@ import { openFile } from "../utils/helpers";
 // ─── String helpers ────────────────────────────────────────────────────────────
 
 /** "workflow-effort" → "Workflow effort" */
-function toSentenceCase(fieldName: string): string {
-    return fieldName
+function toSentenceCase(propertyName: string): string {
+    return propertyName
         .replace(/[-_]/g, " ")
         .replace(/^\w/, (c) => c.toUpperCase());
 }
 
 /** "workflow-effort" → "workflow_effort"  (safe YAML key / formula identifier) */
-function toFormulaKey(fieldName: string): string {
-    return fieldName.replace(/[^a-zA-Z0-9]/g, "_");
+function toFormulaKey(propertyName: string): string {
+    return propertyName.replace(/[^a-zA-Z0-9]/g, "_");
 }
 
 /**
@@ -36,19 +36,19 @@ async function expandCatalogTemplate(template: string, noteTypeName: string): Pr
  *
  * Column rules:
  *  - First column: formula link → file.asLink(note["title"] || file.name)
- *  - MM "File"/"MultiFile" fields: formula link to linked file's title
- *  - All other schema fields: raw note property with sentence-case display name
+ *  - MM "File"/"MultiFile" properties: formula link to linked file's title
+ *  - All other schema properties: raw note property with sentence-case display name
  *  - Last two columns: file.ctime ("Date created"), file.mtime ("Date modified")
- *  - The note type discriminator field itself is excluded (it's the filter criterion)
+ *  - The note type discriminator property itself is excluded (it's the filter criterion)
  */
 function generateBaseContent(
-    noteTypeFieldName: string,
+    noteTypePropertyName: string,
     selectedNoteType: string,
-    fields: FieldDefinition[],
-    titleFieldName: string,
+    properties: PropertyDefinition[],
+    titlePropertyName: string,
     remapDisplayNames: boolean,
-    ctimeField: CatalogTimestampField,
-    mtimeField: CatalogTimestampField
+    ctimeProperty: CatalogTimestampProperty,
+    mtimeProperty: CatalogTimestampProperty
 ): string {
     const formulaLines: string[] = [];
     const orderItems: string[] = [];
@@ -58,24 +58,24 @@ function generateBaseContent(
     // if() is the correct conditional — || is a boolean operator in Bases.
     const titleKey = "title_link";
     formulaLines.push(
-        `  ${titleKey}: 'file.asLink(if(note["${titleFieldName}"], note["${titleFieldName}"], file.name))'`
+        `  ${titleKey}: 'file.asLink(if(note["${titlePropertyName}"], note["${titlePropertyName}"], file.name))'`
     );
     orderItems.push(`      - formula.${titleKey}`);
     if (remapDisplayNames) {
         propertyLines.push(`  formula.${titleKey}:\n    displayName: Title`);
     }
 
-    // ── Pass 2: remaining schema fields → order + formula/property entries ────
-    for (const field of fields) {
-        const name = field.name;
-        // Title shown via formula above; noteTypeField is the filter criterion.
-        if (!name || name === titleFieldName || name === noteTypeFieldName) continue;
+    // ── Pass 2: remaining schema properties → order + formula/property entries ────
+    for (const property of properties) {
+        const name = property.name;
+        // Title shown via formula above; noteTypeProperty is the filter criterion.
+        if (!name || name === titlePropertyName || name === noteTypePropertyName) continue;
 
-        if (field.type === "File") {
+        if (property.type === "File") {
             // Single linked-file: formula rendering the linked file as a titled link.
             const fKey = `${toFormulaKey(name)}_link`;
             formulaLines.push(
-                `  ${fKey}: 'if(note["${name}"], file(note["${name}"]).asLink(file(note["${name}"]).properties["${titleFieldName}"]))'`
+                `  ${fKey}: 'if(note["${name}"], file(note["${name}"]).asLink(file(note["${name}"]).properties["${titlePropertyName}"]))'`
             );
             orderItems.push(`      - formula.${fKey}`);
             // Display name goes on the formula key (formula.xxx), not note.xxx.
@@ -97,23 +97,23 @@ function generateBaseContent(
     }
 
     // ── File system timestamps (conditionally appended last) ──────────────────
-    if (ctimeField.enabled) {
+    if (ctimeProperty.enabled) {
         orderItems.push("      - file.ctime");
         if (remapDisplayNames) {
-            propertyLines.push(`  file.ctime:\n    displayName: ${ctimeField.displayName}`);
+            propertyLines.push(`  file.ctime:\n    displayName: ${ctimeProperty.displayName}`);
         }
     }
-    if (mtimeField.enabled) {
+    if (mtimeProperty.enabled) {
         orderItems.push("      - file.mtime");
         if (remapDisplayNames) {
-            propertyLines.push(`  file.mtime:\n    displayName: ${mtimeField.displayName}`);
+            propertyLines.push(`  file.mtime:\n    displayName: ${mtimeProperty.displayName}`);
         }
     }
 
     // ── Assemble YAML ─────────────────────────────────────────────────────────
     const parts: string[] = [];
 
-    parts.push(`filters: 'note["${noteTypeFieldName}"] == "${selectedNoteType}"'`);
+    parts.push(`filters: 'note["${noteTypePropertyName}"] == "${selectedNoteType}"'`);
     parts.push("");
 
     if (formulaLines.length > 0) {
@@ -144,8 +144,8 @@ interface CatalogOptions {
     dir: string;
     filename: string;
     remapDisplayNames: boolean;
-    ctimeField: CatalogTimestampField;
-    mtimeField: CatalogTimestampField;
+    ctimeProperty: CatalogTimestampProperty;
+    mtimeProperty: CatalogTimestampProperty;
 }
 
 /**
@@ -213,11 +213,11 @@ class CreateCatalogModal extends Modal {
 
         // ── Remap display names ────────────────────────────────────────────
         new Setting(contentEl)
-            .setName("Remap field names to display names")
+            .setName("Remap property names to display names")
             .setDesc(
-                "Register sentence-case display names for all schema fields " +
+                "Register sentence-case display names for all schema properties " +
                 "(e.g. \"workflow-effort\" → \"Workflow effort\"). " +
-                "When off, Bases shows raw field keys as column headers."
+                "When off, Bases shows raw property keys as column headers."
             )
             .addToggle((toggle) =>
                 toggle
@@ -229,12 +229,12 @@ class CreateCatalogModal extends Modal {
         this.renderTimestampSetting(
             contentEl,
             "Include \"date created\" column (file.ctime)",
-            "ctimeField"
+            "ctimeProperty"
         );
         this.renderTimestampSetting(
             contentEl,
             "Include \"date modified\" column (file.mtime)",
-            "mtimeField"
+            "mtimeProperty"
         );
 
         // ── Buttons ────────────────────────────────────────────────────────
@@ -268,11 +268,11 @@ class CreateCatalogModal extends Modal {
         }
     }
 
-    /** Render a toggle + display-name text input for one timestamp field. */
+    /** Render a toggle + display-name text input for one timestamp property. */
     private renderTimestampSetting(
         container: HTMLElement,
         label: string,
-        key: "ctimeField" | "mtimeField"
+        key: "ctimeProperty" | "mtimeProperty"
     ): void {
         new Setting(container)
             .setName(label)
@@ -330,7 +330,7 @@ class CollisionModal extends Modal {
     constructor(app: App, existingPath: string) {
         super(app);
         this.existingPath = existingPath;
-        // Strip directory prefix to show just the filename in the rename field
+        // Strip directory prefix to show just the filename in the rename property
         this.currentFilename = existingPath.split("/").pop() ?? existingPath;
     }
 
@@ -343,7 +343,7 @@ class CollisionModal extends Modal {
             cls: "setting-item-description",
         });
 
-        // ── Rename field (shown above the action buttons) ──────────────────
+        // ── Rename property (shown above the action buttons) ──────────────────
         let newFilename = this.currentFilename;
 
         new Setting(contentEl)
@@ -490,8 +490,8 @@ export async function createTypedNoteCatalog(
             dir: defaultDir,
             filename: defaultFilename,
             remapDisplayNames: settings.catalogRemapDisplayNames,
-            ctimeField: { ...settings.catalogCtimeField },
-            mtimeField: { ...settings.catalogMtimeField },
+            ctimeProperty: { ...settings.catalogCtimeProperty },
+            mtimeProperty: { ...settings.catalogMtimeProperty },
         });
         const opts = await modal.openAndGetValue();
         if (!opts) return;
@@ -507,19 +507,19 @@ export async function createTypedNoteCatalog(
 
         const { fullPath, replace } = resolved;
 
-        // Use the same inherited root fields and order as metadata operations.
-        const orderedFields = (await noteTypeService.getNoteTypeFieldInfo(opts.selectedNoteType))?.fields ?? [];
+        // Use the same inherited root properties and order as property operations.
+        const orderedProperties = (await noteTypeService.getNoteTypePropertyInfo(opts.selectedNoteType))?.properties ?? [];
 
         // 7. Generate .base content
-        const noteTypeFieldName = noteTypeService.getNoteTypeFieldName();
+        const noteTypePropertyName = noteTypeService.getNoteTypePropertyName();
         const content = generateBaseContent(
-            noteTypeFieldName,
+            noteTypePropertyName,
             opts.selectedNoteType,
-            orderedFields,
-            settings.fields.title,
+            orderedProperties,
+            settings.propertyNames.title,
             opts.remapDisplayNames,
-            opts.ctimeField,
-            opts.mtimeField
+            opts.ctimeProperty,
+            opts.mtimeProperty
         );
 
         // 8. Ensure folder exists, write file (replace or create), and open

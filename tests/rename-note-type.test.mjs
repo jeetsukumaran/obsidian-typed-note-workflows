@@ -145,7 +145,7 @@ for (const source of ["none", "fileclass", "metadata-menu"]) {
 }
 
 test("configured alias and local override both migrate, using fresh content", async () => {
-    const env = await host({ source: "fileclass", providerSettings: { fileClassAlias: "kind" }, settings: { fields: { noteType: "foo" } },
+    const env = await host({ source: "fileclass", providerSettings: { fileClassAlias: "kind" }, settings: { propertyNames: { noteType: "foo" } },
         files: { "notes/one.md": { foo: "old", kind: ["old", "second"], fileClass: "old" } } });
     env.app.metadataCache.getFileCache = () => ({ frontmatter: {} });
     const dialog = await env.open(); await dialog.submit(); await dialog.done;
@@ -154,7 +154,7 @@ test("configured alias and local override both migrate, using fresh content", as
 
 test("schema folder override leaves a different backend's names and configuration alone", async () => {
     const env = await host({ source: "fileclass", providerSettings: { classFilesPath: "other-types/", fileClassAlias: "kind", globalFileClass: "old" },
-        settings: { fields: { noteType: "foo" } }, files: { "notes/one.md": { foo: "old", kind: "old" } } });
+        settings: { propertyNames: { noteType: "foo" } }, files: { "notes/one.md": { foo: "old", kind: "old" } } });
     const dialog = await env.open(); await dialog.submit(); await dialog.done;
     assert.deepEqual(env.read("notes/one.md"), { foo: "new", kind: "old" });
     assert.equal(env.provider.settings.globalFileClass, "old");
@@ -193,15 +193,15 @@ test("a destination created while scanning is rejected without writes", async ()
     dialog.modal.close(); await dialog.done;
 });
 
-test("malformed metadata aborts the scan before renaming anything", async () => {
+test("malformed properties aborts the scan before renaming anything", async () => {
     const env = await host({ files: { "broken.md": "---\n{invalid\n---\nbody" } });
     const dialog = await env.open(); await dialog.submit();
-    assert.match(dialog.modal.status.text, /Cannot read metadata in broken.md/);
+    assert.match(dialog.modal.status.text, /Cannot read properties in broken.md/);
     assert.deepEqual(env.renames, []); assert.deepEqual(env.writes, []);
     dialog.modal.close(); await dialog.done;
 });
 
-test("failure in a later note restores earlier metadata and schema filename", async () => {
+test("failure in a later note restores earlier properties and schema filename", async () => {
     const hooks = { beforeWrite(file) { if (file.path === "later.md") { delete hooks.beforeWrite; throw new Error("Disk full"); } } };
     const env = await host({ hooks, files: { "later.md": { fileClass: ["old"] } } });
     const dialog = await env.open(); await dialog.submit();
@@ -234,7 +234,7 @@ test("schema rename failure leaves all declarations untouched", async () => {
     dialog.modal.close(); await dialog.done;
 });
 
-test("unrelated concurrent metadata and link updates survive migration", async () => {
+test("unrelated concurrent properties and link updates survive migration", async () => {
     const hooks = {};
     const env = await host({ hooks });
     hooks.afterRename = () => env.put("notes/one.md", { ...env.read("notes/one.md"), newProperty: "concurrent", link: "[[types/new]]" });
@@ -247,7 +247,7 @@ test("concurrent reassignment is preserved and stops the rename", async () => {
     const env = await host({ hooks });
     hooks.beforeWrite = () => { delete hooks.beforeWrite; env.put("notes/one.md", { fileClass: "different" }); };
     const dialog = await env.open(); await dialog.submit();
-    assert.match(dialog.modal.status.text, /Metadata changed during rename/);
+    assert.match(dialog.modal.status.text, /Properties changed during rename/);
     assert.ok(env.fileAt("types/old.md"));
     assert.equal(env.read("notes/one.md").fileClass, "different");
     dialog.modal.close(); await dialog.done;

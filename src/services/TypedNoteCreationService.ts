@@ -1,14 +1,14 @@
 import { App, normalizePath, stringifyYaml, TFile, TFolder } from "obsidian";
-import { FieldDefinition, NoteTypeFieldInfo, TypedNoteWorkflowsSettings } from "../types";
+import { PropertyDefinition, NoteTypePropertyInfo, TypedNoteWorkflowsSettings } from "../types";
 import { sortEntries } from "../utils/helpers";
 import { computeFilePath, ensureFolderExists, FilePathInfo } from "../utils/pathUtils";
-import { TypedNoteField, TypedNoteFieldService } from "./TypedNoteFieldService";
+import { TypedNoteProperty, TypedNotePropertyService } from "./TypedNotePropertyService";
 import { NoteTypeService } from "./NoteTypeService";
 
-/** One creation draft owns field values, destination preview, and the final write. */
+/** One creation draft owns property values, destination preview, and the final write. */
 export class TypedNoteCreationService {
-    fields: TypedNoteField[] = [];
-    readonly fieldService: TypedNoteFieldService;
+    properties: TypedNoteProperty[] = [];
+    readonly propertyService: TypedNotePropertyService;
     folderOverride: string | undefined;
     filenameOverride: string | undefined;
     private createdAt = new Date();
@@ -18,47 +18,47 @@ export class TypedNoteCreationService {
         private settings: TypedNoteWorkflowsSettings,
         private noteTypes: NoteTypeService,
         readonly noteTypeName: string,
-        private schema: NoteTypeFieldInfo,
+        private schema: NoteTypePropertyInfo,
         private body: string
     ) {
-        this.fieldService = new TypedNoteFieldService(app, [...schema.fields, ...schema.nestedFields], field => noteTypes.getDateFormat(field), this.createdAt);
+        this.propertyService = new TypedNotePropertyService(app, [...schema.properties, ...schema.nestedProperties], property => noteTypes.getDateFormat(property), this.createdAt);
     }
 
     async initialize(): Promise<void> {
-        const definitions = this.schema.fields.filter(field => field.name !== this.noteTypes.getNoteTypeFieldName());
+        const definitions = this.schema.properties.filter(property => property.name !== this.noteTypes.getNoteTypePropertyName());
         // The configured title is always available, including schemas which omit it.
-        const title: FieldDefinition = { name: this.settings.fields.title, type: "Input" };
-        const index = definitions.findIndex(field => field.name === title.name);
+        const title: PropertyDefinition = { name: this.settings.propertyNames.title, type: "Input" };
+        const index = definitions.findIndex(property => property.name === title.name);
         if (index < 0) definitions.unshift(title);
         else definitions[index] = { ...definitions[index], type: "Input" };
-        this.fields = await this.fieldService.makeFields(definitions);
-        const titleField = this.fields.find(field => field.definition.name === title.name);
-        if (titleField) titleField.hint = "Required. Used by the filename rules.";
+        this.properties = await this.propertyService.makeProperties(definitions);
+        const titleProperty = this.properties.find(property => property.definition.name === title.name);
+        if (titleProperty) titleProperty.hint = "Required. Used by the filename rules.";
     }
 
-    private frontmatter(sourcePath: string, validate: boolean): Record<string, unknown> {
-        const values = this.fieldService.values(this.fields, sourcePath, validate);
-        const title = values[this.settings.fields.title];
+    private propertyValues(sourcePath: string, validate: boolean): Record<string, unknown> {
+        const values = this.propertyService.values(this.properties, sourcePath, validate);
+        const title = values[this.settings.propertyNames.title];
         if (validate && (typeof title !== "string" || !title.trim())) throw new Error("Enter a title before creating the typed note.");
-        values[this.settings.fields.title] = typeof title === "string" ? title.trim() : "";
-        return { ...values, [this.noteTypes.getNoteTypeFieldName()]: this.noteTypeName };
+        values[this.settings.propertyNames.title] = typeof title === "string" ? title.trim() : "";
+        return { ...values, [this.noteTypes.getNoteTypePropertyName()]: this.noteTypeName };
     }
 
-    private async prepare(validate: boolean): Promise<{ path: FilePathInfo; frontmatter: Record<string, unknown> }> {
+    private async prepare(validate: boolean): Promise<{ path: FilePathInfo; properties: Record<string, unknown> }> {
         let sourcePath = "";
         // Links are generated relative to the final destination, including folder overrides.
-        // Re-evaluate templates if they use link fields; reject a circular destination rule.
+        // Re-evaluate templates if they use link properties; reject a circular destination rule.
         for (let attempt = 0; attempt < 5; attempt++) {
-            const frontmatter = this.frontmatter(sourcePath, validate);
+            const properties = this.propertyValues(sourcePath, validate);
             const filename = this.filenameOverride?.trim();
             if (filename !== undefined && (!filename || /[/\\]/.test(filename))) throw new Error("Enter a filename without folders. Use the directory override for folders.");
-            const path = await computeFilePath(this.settings, this.noteTypeName, frontmatter[this.settings.fields.title] as string,
-                null, this.createdAt.getTime(), frontmatter, {
+            const path = await computeFilePath(this.settings, this.noteTypeName, properties[this.settings.propertyNames.title] as string,
+                null, this.createdAt.getTime(), properties, {
                     folder: this.folderOverride?.trim(),
                     basename: filename?.replace(/\.md$/i, ""),
                 });
             this.validatePath(path);
-            if (sourcePath === path.fullPath) return { path, frontmatter };
+            if (sourcePath === path.fullPath) return { path, properties };
             sourcePath = path.fullPath;
         }
         throw new Error("The destination rules depend on links whose paths change with the destination. Override the directory and filename.");
@@ -89,12 +89,12 @@ export class TypedNoteCreationService {
     async preview(): Promise<FilePathInfo> { return (await this.prepare(false)).path; }
 
     async save(): Promise<TFile> {
-        const latest = await this.noteTypes.getNoteTypeFieldInfo(this.noteTypeName);
-        if (!latest || JSON.stringify([latest.fields, latest.nestedFields]) !== JSON.stringify([this.schema.fields, this.schema.nestedFields])) {
-            throw new Error("The note type schema changed while this form was open. Reopen the creation form to use its current fields.");
+        const latest = await this.noteTypes.getNoteTypePropertyInfo(this.noteTypeName);
+        if (!latest || JSON.stringify([latest.properties, latest.nestedProperties]) !== JSON.stringify([this.schema.properties, this.schema.nestedProperties])) {
+            throw new Error("The note type schema changed while this form was open. Reopen the creation form to use its current properties.");
         }
-        const { path, frontmatter } = await this.prepare(true);
-        const ordered = Object.fromEntries(sortEntries(Object.entries(frontmatter), this.schema.fieldOrder, this.settings.defaultFieldSort));
+        const { path, properties } = await this.prepare(true);
+        const ordered = Object.fromEntries(sortEntries(Object.entries(properties), this.schema.propertyOrder, this.settings.defaultPropertySort));
         const content = `---\n${stringifyYaml(ordered).trimEnd()}\n---\n${this.body}`;
         await ensureFolderExists(this.app, path.folder);
         // vault.create also rejects a collision introduced after validation; never overwrite.

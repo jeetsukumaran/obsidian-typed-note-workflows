@@ -6,13 +6,13 @@ import { addFileScopeSettings, FileScopeOptions } from "./FileScopeSettings";
  * Options collected from the bulk-assign-note-type configuration modal
  */
 export interface BulkAssignNoteTypeOptions extends FileScopeOptions {
-    /** The note type name to write into the note type field of every matched file */
+    /** The note type name to write into the note type property of every matched file */
     targetNoteType: string;
-    /** Run clean-frontmatter after assigning the note type */
+    /** Run clean-properties after assigning the note type */
     runClean: boolean;
     /** Clean mode */
     cleanMode: "standard" | "strict";
-    /** Run sort-frontmatter after assigning (and optionally cleaning) the note type */
+    /** Run sort-properties after assigning (and optionally cleaning) the note type */
     runSort: boolean;
     /** Sort mode */
     sortMode: "schema" | "alphabetical";
@@ -53,7 +53,7 @@ export class BulkAssignNoteTypeModal extends Modal {
             runClean: true,
             cleanMode: "standard",
             runSort: true,
-            sortMode: settings.defaultFieldSort,
+            sortMode: settings.defaultPropertySort,
             runReshelve: true,
             autoRename: true,
             ...defaults,
@@ -72,7 +72,7 @@ export class BulkAssignNoteTypeModal extends Modal {
         new Setting(contentEl)
             .setName("Note type")
             .setDesc(
-                "The note type value that will be written into the note type field of every matched file."
+                "The note type value that will be written into the note type property of every matched file."
             )
             .addDropdown((dd) => {
                 for (const name of this.noteTypeNames) {
@@ -91,9 +91,9 @@ export class BulkAssignNoteTypeModal extends Modal {
 
         let cleanModeRow: Setting;
         new Setting(contentEl)
-            .setName("Clean frontmatter")
+            .setName("Clean properties")
             .setDesc(
-                "Remove empty / undefined fields and add missing schema fields after assigning the note type"
+                "Remove empty / undefined properties and add missing schema properties after assigning the note type"
             )
             .addToggle((toggle) =>
                 toggle
@@ -107,7 +107,7 @@ export class BulkAssignNoteTypeModal extends Modal {
         cleanModeRow = new Setting(contentEl)
             .setName("Clean mode")
             .setDesc(
-                "Standard: preserve defined fields, add missing. Strict: also remove undefined fields."
+                "Standard: preserve defined properties, add missing. Strict: also remove undefined properties."
             )
             .addDropdown((dd) =>
                 dd
@@ -123,8 +123,8 @@ export class BulkAssignNoteTypeModal extends Modal {
 
         let sortModeRow: Setting;
         new Setting(contentEl)
-            .setName("Sort frontmatter")
-            .setDesc("Reorder frontmatter fields after assigning the note type")
+            .setName("Sort properties")
+            .setDesc("Reorder properties after assigning the note type")
             .addToggle((toggle) =>
                 toggle
                     .setValue(this.options.runSort)

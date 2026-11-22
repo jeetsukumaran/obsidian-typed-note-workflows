@@ -1,25 +1,25 @@
 import { App, TFile, Notice } from "obsidian";
-import { ActiveFileWithMeta } from "../types";
+import { ActiveFileWithProperties } from "../types";
 import { moment } from "obsidian";
 
 /**
- * Get active file with its frontmatter
+ * Get active file with its properties
  * @param app Obsidian app instance
- * @param requireField If specified, return null (with notice) if field missing
+ * @param requireProperty If specified, return null (with notice) if property missing
  */
-export function getActiveFileWithMeta(
+export function getActiveFileWithProperties(
     app: App,
-    requireField: string | null = null
-): ActiveFileWithMeta | null {
-    return getFileWithMeta(app, app.workspace.getActiveFile(), requireField);
+    requireProperty: string | null = null
+): ActiveFileWithProperties | null {
+    return getFileWithProperties(app, app.workspace.getActiveFile(), requireProperty);
 }
 
-/** Validate an explicitly targeted note and read its cached frontmatter. */
-export function getFileWithMeta(
+/** Validate an explicitly targeted note and read its cached properties. */
+export function getFileWithProperties(
     app: App,
     file: TFile | null,
-    requireField: string | null = null
-): ActiveFileWithMeta | null {
+    requireProperty: string | null = null
+): ActiveFileWithProperties | null {
     if (!file) {
         new Notice("No active file");
         return null;
@@ -28,15 +28,15 @@ export function getFileWithMeta(
         new Notice("Unsupported file type");
         return null;
     }
-    const frontmatter =
+    const properties =
         app.metadataCache.getFileCache(file)?.frontmatter || {};
 
-    if (requireField && !frontmatter[requireField]) {
-        new Notice(`No "${requireField}" in current note`);
+    if (requireProperty && !properties[requireProperty]) {
+        new Notice(`No "${requireProperty}" in current note`);
         return null;
     }
 
-    return { file, frontmatter };
+    return { file, properties };
 }
 
 /**
@@ -64,7 +64,7 @@ export function sanitizeFilename(str: string): string {
 }
 
 /**
- * Check if a frontmatter value is "empty"
+ * Check if a property value is "empty"
  */
 export function isEmptyValue(v: unknown): boolean {
     if (v == null) return true;
@@ -117,7 +117,7 @@ function yamlDoubleQuote(s: string): string {
 }
 
 /**
- * Format a value for YAML frontmatter output
+ * Format a value for YAML properties output
  */
 export function formatYamlValue(value: unknown): string {
     if (value === null || value === undefined) return "null";
@@ -170,34 +170,34 @@ export function formatValueForDisplay(value: unknown): string {
 }
 
 /**
- * Sort mode for frontmatter fields
+ * Sort mode for properties
  */
 export type SortMode = "schema" | "alphabetical" | "none";
 
 /**
  * Sort an array of key-value entries according to the specified mode
  * @param entries Array of [key, value] tuples
- * @param fieldOrder Schema field order (only used when mode is "schema")
+ * @param propertyOrder Schema property order (only used when mode is "schema")
  * @param mode Sort mode: "schema" for note type definition order, "alphabetical" for A-Z, "none" for no sorting
  */
 export function sortEntries(
     entries: [string, unknown][],
-    fieldOrder: string[] | null,
+    propertyOrder: string[] | null,
     mode: SortMode
 ): [string, unknown][] {
     if (mode === "none") {
         return entries;
     }
 
-    if (mode === "alphabetical" || !fieldOrder || fieldOrder.length === 0) {
+    if (mode === "alphabetical" || !propertyOrder || propertyOrder.length === 0) {
         return [...entries].sort(([a], [b]) =>
             a.localeCompare(b, undefined, { sensitivity: "base" })
         );
     }
 
-    // Schema mode with valid field order
+    // Schema mode with valid property order
     const priorityMap = new Map<string, number>();
-    fieldOrder.forEach((name, index) => priorityMap.set(name, index));
+    propertyOrder.forEach((name, index) => priorityMap.set(name, index));
 
     const inSchema = entries.filter(([key]) => priorityMap.has(key));
     const notInSchema = entries.filter(([key]) => !priorityMap.has(key));
@@ -211,17 +211,17 @@ export function sortEntries(
 }
 
 /**
- * Get default value for a Metadata Menu field type
+ * Get default value for a Metadata Menu property type
  */
-export function getDefaultValueForFieldType(
-    fieldType: string,
+export function getDefaultValueForPropertyType(
+    propertyType: string,
     options: Record<string, unknown> = {},
     dateFormat: string = "YYYY-MM-DDTHH:mm"
 ): unknown {
     const format = (options.dateFormat as string) || dateFormat;
     const now = moment().format(format);
 
-    switch (fieldType) {
+    switch (propertyType) {
         case "DateTime":
         case "Date":
             return now;

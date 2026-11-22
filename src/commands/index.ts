@@ -10,18 +10,18 @@ export {
 } from "./NavigateCommand";
 
 export {
-    sortFrontmatter,
-    sortFrontmatterSchema,
-    sortFrontmatterAlphabetical,
-    cleanFrontmatterInteractive,
-    cleanFrontmatterStandard,
-    cleanFrontmatterStrict,
+    sortProperties,
+    sortPropertiesSchema,
+    sortPropertiesAlphabetical,
+    cleanPropertiesInteractive,
+    cleanPropertiesStandard,
+    cleanPropertiesStrict,
 } from "./CleanupCommand";
 
 export { reshelveTypedNote } from "./ReshelveCommand";
 export { renameTypedNoteFile, bulkRenameTypedNoteFiles } from "./RenameFileCommand";
 
-export { insertMissingFrontmatter } from "./InsertMissingFrontmatterCommand";
+export { insertMissingProperties } from "./InsertMissingPropertiesCommand";
 
 export { curateVault } from "./VaultCurationCommand";
 
@@ -33,7 +33,7 @@ export { cloneNoteType } from "./CloneNoteTypeCommand";
 
 export { renameNoteType } from "./RenameNoteTypeCommand";
 
-export { copyFieldsFrom } from "./CopyFieldsFromCommand";
+export { copyPropertiesFrom } from "./CopyPropertiesFromCommand";
 
 export { bulkAssignNoteType } from "./BulkAssignNoteTypeCommand";
 

@@ -1,12 +1,12 @@
 import { App, ButtonComponent, Modal, Setting, TextComponent } from "obsidian";
-import { TypedNoteField, TypedNoteFieldService, DATE_INPUTS, fieldOptions, isLinkField, isListField } from "../services/TypedNoteFieldService";
+import { TypedNoteProperty, TypedNotePropertyService, DATE_INPUTS, propertyOptions, isLinkProperty, isListProperty } from "../services/TypedNotePropertyService";
 import { FilePathInfo } from "../utils/pathUtils";
 import { TypedNoteFilePickerModal } from "./TypedNoteFilePickerModal";
 
 export interface TypedNoteFormDraft<Result> {
     noteTypeName: string;
-    fields: TypedNoteField[];
-    fieldService: TypedNoteFieldService;
+    properties: TypedNoteProperty[];
+    propertyService: TypedNotePropertyService;
     folderOverride?: string;
     filenameOverride?: string;
     summary?: string;
@@ -14,8 +14,8 @@ export interface TypedNoteFormDraft<Result> {
     save(): Promise<Result>;
 }
 
-/** Shared field editing and validation for creation and note type reassignment. */
-export class TypedNoteFieldsModal<Result> extends Modal {
+/** Shared property editing and validation for creation and note type reassignment. */
+export class TypedNotePropertiesModal<Result> extends Modal {
     private resolve: ((result: Result | null) => void) | null = null;
     private result: Result | null = null;
     private saving = false;
@@ -23,9 +23,9 @@ export class TypedNoteFieldsModal<Result> extends Modal {
     private pendingEditors = 0;
     private previewGeneration = 0;
     private formEl!: HTMLFieldSetElement;
-    private fieldsEl!: HTMLElement;
+    private propertiesEl!: HTMLElement;
     private summaryEl!: HTMLElement;
-    private renderedFields: TypedNoteField[] = [];
+    private renderedProperties: TypedNoteProperty[] = [];
     private errorEl!: HTMLElement;
     private previewEl!: HTMLElement;
     private directoryInput!: TextComponent;
@@ -42,8 +42,8 @@ export class TypedNoteFieldsModal<Result> extends Modal {
         this.contentEl.createEl("h2", { text: this.options.title });
         this.contentEl.createEl("p", { text: `Note type: ${this.draft.noteTypeName}`, cls: "tnw-create-note-type" });
         this.formEl = this.contentEl.createEl("fieldset", { cls: "tnw-create-form" });
-        this.fieldsEl = this.formEl.createDiv();
-        this.renderDraftFields();
+        this.propertiesEl = this.formEl.createDiv();
+        this.renderDraftProperties();
         if (this.options.locationOverrides) this.renderLocation();
         else this.previewEl = this.formEl.createEl("p", { cls: "tnw-create-path", attr: { "aria-live": "polite" } });
         this.summaryEl = this.formEl.createEl("p", { cls: "setting-item-description", attr: { "aria-live": "polite" } });
@@ -57,59 +57,59 @@ export class TypedNoteFieldsModal<Result> extends Modal {
         this.contentEl.querySelector<HTMLTextAreaElement>("textarea")?.focus();
     }
 
-    private renderDraftFields(): void {
-        this.renderedFields = this.draft.fields;
-        this.fieldsEl.empty();
-        this.renderFields(this.fieldsEl, this.draft.fields);
+    private renderDraftProperties(): void {
+        this.renderedProperties = this.draft.properties;
+        this.propertiesEl.empty();
+        this.renderProperties(this.propertiesEl, this.draft.properties);
     }
 
-    private renderFields(parent: HTMLElement, fields: TypedNoteField[]): void {
-        for (const field of fields) {
-            const { definition, kind } = field;
-            const options = fieldOptions(definition);
-            const section = parent.createDiv({ cls: "tnw-create-field" });
+    private renderProperties(parent: HTMLElement, properties: TypedNoteProperty[]): void {
+        for (const property of properties) {
+            const { definition, kind } = property;
+            const options = propertyOptions(definition);
+            const section = parent.createDiv({ cls: "tnw-create-property" });
             const row = new Setting(section).setName(definition.name);
-            if (field.hint.trim()) row.setDesc(field.hint);
-            const changed = (): void => { field.dirty = true; this.refreshPreview(); };
+            if (property.hint.trim()) row.setDesc(property.hint);
+            const changed = (): void => { property.dirty = true; this.refreshPreview(); };
             const toggleDeletion = (): void => {
-                field.deleted = !field.deleted;
-                this.renderDraftFields();
+                property.deleted = !property.deleted;
+                this.renderDraftProperties();
                 this.refreshPreview();
             };
-            if (field.deleted) {
-                row.setDesc(field.canDelete ? "Will be deleted when you save." : "This field is now required by the applicable schema or protected. Undo its deletion to save.");
+            if (property.deleted) {
+                row.setDesc(property.canDelete ? "Will be deleted when you save." : "This property is now required by the applicable schema or protected. Undo its deletion to save.");
                 row.addButton(button => button.setButtonText("Undo deletion").onClick(toggleDeletion));
                 continue;
             }
-            if (field.raw) {
-                row.settingEl.addClass("tnw-create-text-field");
-                row.setDesc("Existing value does not match the new field type. Edit as JSON, or switch to the schema input.");
+            if (property.raw) {
+                row.settingEl.addClass("tnw-create-text-property");
+                row.setDesc("Existing value does not match the new property type. Edit as JSON, or switch to the schema input.");
                 row.addTextArea(text => {
                     text.inputEl.rows = 3;
                     text.inputEl.setAttribute("aria-label", definition.name);
-                    text.setValue(field.text).onChange(value => { field.text = value; changed(); });
+                    text.setValue(property.text).onChange(value => { property.text = value; changed(); });
                 }).addButton(button => button.setButtonText("Use schema input").onClick(async () => {
                     this.pendingEditors++;
                     button.setDisabled(true);
                     try {
-                        const [replacement] = await this.draft.fieldService.makeFields([definition]);
+                        const [replacement] = await this.draft.propertyService.makeProperties([definition]);
                         if (this.closed) return;
-                        Object.assign(field, replacement, { dirty: true, raw: false, initial: undefined });
-                        this.renderDraftFields(); changed();
+                        Object.assign(property, replacement, { dirty: true, raw: false, initial: undefined });
+                        this.renderDraftProperties(); changed();
                     } finally { this.pendingEditors--; button.setDisabled(false); }
                 }));
-            } else if (kind === "object" && field.children.length) {
-                this.renderFields(section.createDiv({ cls: "tnw-create-nested" }), field.children);
-            } else if (kind === "objectlist" && this.draft.fieldService.childDefinitions(field).length) {
+            } else if (kind === "object" && property.children.length) {
+                this.renderProperties(section.createDiv({ cls: "tnw-create-nested" }), property.children);
+            } else if (kind === "objectlist" && this.draft.propertyService.childDefinitions(property).length) {
                 const items = section.createDiv({ cls: "tnw-create-nested" });
                 const renderItems = (): void => {
                     items.empty();
-                    field.items.forEach((item, index) => {
+                    property.items.forEach((item, index) => {
                         const container = items.createDiv({ cls: "tnw-create-object-item" });
                         new Setting(container).setName(`Item ${index + 1}`).addButton(button => button.setButtonText("Remove item").onClick(() => {
-                            field.items.splice(index, 1); renderItems(); changed();
+                            property.items.splice(index, 1); renderItems(); changed();
                         }));
-                        this.renderFields(container, item);
+                        this.renderProperties(container, item);
                     });
                 };
                 renderItems();
@@ -117,20 +117,20 @@ export class TypedNoteFieldsModal<Result> extends Modal {
                     this.pendingEditors++;
                     button.setDisabled(true);
                     try {
-                        const children = await this.draft.fieldService.makeChildren(field);
-                        if (!this.closed) { field.items.push(children); renderItems(); changed(); }
+                        const children = await this.draft.propertyService.makeChildren(property);
+                        if (!this.closed) { property.items.push(children); renderItems(); changed(); }
                     } finally { this.pendingEditors--; button.setDisabled(false); }
                 }));
-            } else if (isLinkField(field)) {
+            } else if (isLinkProperty(property)) {
                 const selected = section.createEl("p", { cls: "tnw-create-links" });
-                const display = (): void => selected.setText(field.links.map(item => item.display).join(", ") || "No files selected");
+                const display = (): void => selected.setText(property.links.map(item => item.display).join(", ") || "No files selected");
                 display();
                 row.addButton(button => button.setButtonText("Choose files").onClick(async () => {
-                    const links = await new TypedNoteFilePickerModal(this.app, field, this.draft.fieldService).openAndGetValue();
-                    if (links && !this.closed) { field.links = links; display(); changed(); }
-                })).addButton(button => button.setButtonText("Clear").onClick(() => { field.links = []; display(); changed(); }));
+                    const links = await new TypedNoteFilePickerModal(this.app, property, this.draft.propertyService).openAndGetValue();
+                    if (links && !this.closed) { property.links = links; display(); changed(); }
+                })).addButton(button => button.setButtonText("Clear").onClick(() => { property.links = []; display(); changed(); }));
             } else if (kind === "boolean" || kind === "checkbox") {
-                row.addToggle(toggle => toggle.setValue(field.checked).onChange(value => { field.checked = value; changed(); }));
+                row.addToggle(toggle => toggle.setValue(property.checked).onChange(value => { property.checked = value; changed(); }));
             } else if (DATE_INPUTS[kind] || kind === "number") {
                 row.addText(text => {
                     text.inputEl.type = DATE_INPUTS[kind] || "number";
@@ -140,35 +140,35 @@ export class TypedNoteFieldsModal<Result> extends Modal {
                         if (typeof value === "number" || typeof value === "string") text.inputEl.setAttribute(attribute, String(value));
                     }
                     if (kind === "number" && options.step == null) text.inputEl.step = "any";
-                    text.setValue(field.text).onChange(value => { field.text = value; changed(); });
+                    text.setValue(property.text).onChange(value => { property.text = value; changed(); });
                 });
-            } else if ((kind === "select" || kind === "cycle") && field.choices.length) {
+            } else if ((kind === "select" || kind === "cycle") && property.choices.length) {
                 row.addDropdown(dropdown => {
                     dropdown.selectEl.setAttribute("aria-label", definition.name);
                     dropdown.addOption("", "Choose a value");
-                    for (const value of field.choices) dropdown.addOption(value, value);
-                    dropdown.setValue(field.text).onChange(value => { field.text = value; changed(); });
+                    for (const value of property.choices) dropdown.addOption(value, value);
+                    dropdown.setValue(property.text).onChange(value => { property.text = value; changed(); });
                 });
-            } else if (kind === "multi" && field.choices.length) {
+            } else if (kind === "multi" && property.choices.length) {
                 const choices = section.createDiv({ cls: "tnw-create-choices" });
-                for (const value of field.choices) new Setting(choices).setName(value).addToggle(toggle => toggle.setValue(field.selectedChoices.includes(value)).onChange(checked => {
-                    field.selectedChoices = checked ? [...field.selectedChoices, value] : field.selectedChoices.filter(item => item !== value);
+                for (const value of property.choices) new Setting(choices).setName(value).addToggle(toggle => toggle.setValue(property.selectedChoices.includes(value)).onChange(checked => {
+                    property.selectedChoices = checked ? [...property.selectedChoices, value] : property.selectedChoices.filter(item => item !== value);
                     changed();
                 }));
             } else {
-                row.settingEl.addClass("tnw-create-text-field");
-                if (isListField(field)) row.setDesc(`Enter values separated by commas or new lines.${field.hint ? ` ${field.hint}` : ""}`);
-                if (["object", "objectlist", "json"].includes(kind)) row.setDesc("Enter JSON. Nested values are saved as structured metadata.");
-                if (kind === "yaml") row.setDesc("Enter YAML. Nested values are saved as structured metadata.");
+                row.settingEl.addClass("tnw-create-text-property");
+                if (isListProperty(property)) row.setDesc(`Enter values separated by commas or new lines.${property.hint ? ` ${property.hint}` : ""}`);
+                if (["object", "objectlist", "json"].includes(kind)) row.setDesc("Enter JSON. Nested values are saved as structured properties.");
+                if (kind === "yaml") row.setDesc("Enter YAML. Nested values are saved as structured properties.");
                 const computed = ["formula", "lookup"].includes(kind);
                 if (computed) row.setDesc("Calculated by the schema provider after the note is saved.");
                 row.addTextArea(text => {
                     text.inputEl.rows = 3;
                     text.inputEl.setAttribute("aria-label", definition.name);
-                    text.setValue(field.text).setDisabled(computed).onChange(value => { field.text = value; changed(); });
+                    text.setValue(property.text).setDisabled(computed).onChange(value => { property.text = value; changed(); });
                 });
             }
-            if (field.canDelete) row.addButton(button => button.setButtonText("Delete field").onClick(toggleDeletion));
+            if (property.canDelete) row.addButton(button => button.setButtonText("Delete property").onClick(toggleDeletion));
         }
     }
 
@@ -210,8 +210,8 @@ export class TypedNoteFieldsModal<Result> extends Modal {
             if (this.draft.folderOverride === undefined) this.directoryInput?.setValue(path.folder);
             if (this.draft.filenameOverride === undefined) this.filenameInput?.setValue(`${path.basename}.md`);
             this.summaryEl.setText(this.draft.summary ?? "");
-            if (this.renderedFields !== this.draft.fields) {
-                this.renderDraftFields();
+            if (this.renderedProperties !== this.draft.properties) {
+                this.renderDraftProperties();
             }
         }).catch((error: unknown) => {
             if (generation === this.previewGeneration) this.previewEl.setText(error instanceof Error ? error.message : String(error));

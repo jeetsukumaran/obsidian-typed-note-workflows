@@ -6,12 +6,12 @@ import { addFileScopeSettings, FileScopeOptions } from "./FileScopeSettings";
  * Options collected from the vault curation modal
  */
 export interface VaultCurationOptions extends FileScopeOptions {
-    /** Add absent schema fields without replacing existing values. */
-    addMissingFields: boolean;
-    /** Which fields outside the schema to purge. */
-    removeFields: "never" | "empty" | "all";
-    /** Purge empty fields, including schema-defined fields and empty defaults. */
-    purgeEmptyFields: boolean;
+    /** Add absent schema properties without replacing existing values. */
+    addMissingProperties: boolean;
+    /** Which properties outside the schema to purge. */
+    removeProperties: "never" | "empty" | "all";
+    /** Purge empty properties, including schema-defined properties and empty defaults. */
+    purgeEmptyProperties: boolean;
     /** Run the sort operation */
     runSort: boolean;
     /** Sort mode */
@@ -41,11 +41,11 @@ export class VaultCurationModal extends Modal {
             recursive: true,
             includePattern: "",
             excludePattern: "",
-            addMissingFields: true,
-            removeFields: "empty",
-            purgeEmptyFields: false,
+            addMissingProperties: true,
+            removeProperties: "empty",
+            purgeEmptyProperties: false,
             runSort: false,
-            sortMode: settings.defaultFieldSort,
+            sortMode: settings.defaultPropertySort,
             runReshelve: false,
             autoRename: true,
             ...defaults,
@@ -55,7 +55,7 @@ export class VaultCurationModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.createEl("h2", { text: "Bulk curate typed note metadata" });
+        contentEl.createEl("h2", { text: "Bulk curate typed note properties" });
 
         addFileScopeSettings(contentEl, this.app, this.options);
 
@@ -64,42 +64,42 @@ export class VaultCurationModal extends Modal {
         contentEl.createEl("h3", { text: "Operations" });
 
         new Setting(contentEl)
-            .setName("Add missing schema fields")
-            .setDesc("Add absent fields using schema defaults. Keep existing values unchanged.")
+            .setName("Add missing schema properties")
+            .setDesc("Add absent properties using schema defaults. Keep existing values unchanged.")
             .addToggle((toggle) =>
-                toggle.setValue(this.options.addMissingFields).onChange((v) => {
-                    this.options.addMissingFields = v;
+                toggle.setValue(this.options.addMissingProperties).onChange((v) => {
+                    this.options.addMissingProperties = v;
                 })
             );
 
         new Setting(contentEl)
-            .setName("Purge fields outside schema")
-            .setDesc("All fields also removes populated fields outside the schema. Protected fields and fields with an unknown schema are retained.")
+            .setName("Purge properties outside schema")
+            .setDesc("All properties also removes populated properties outside the schema. Protected properties and properties with an unknown schema are retained.")
             .addDropdown((dd) =>
                 dd
                     .addOption("never", "Never")
-                    .addOption("empty", "Empty fields only (standard)")
-                    .addOption("all", "All fields (strict)")
-                    .setValue(this.options.removeFields)
+                    .addOption("empty", "Empty properties only (standard)")
+                    .addOption("all", "All properties (strict)")
+                    .setValue(this.options.removeProperties)
                     .onChange((v) => {
-                        this.options.removeFields = v as VaultCurationOptions["removeFields"];
+                        this.options.removeProperties = v as VaultCurationOptions["removeProperties"];
                     })
             );
 
         new Setting(contentEl)
-            .setName("Purge all empty fields")
-            .setDesc("Remove empty fields, including schema-defined fields and empty defaults added above. Protected fields and fields with an unknown schema are retained.")
+            .setName("Purge all empty properties")
+            .setDesc("Remove empty properties, including schema-defined properties and empty defaults added above. Protected properties and properties with an unknown schema are retained.")
             .addToggle((toggle) =>
-                toggle.setValue(this.options.purgeEmptyFields).onChange((v) => {
-                    this.options.purgeEmptyFields = v;
+                toggle.setValue(this.options.purgeEmptyProperties).onChange((v) => {
+                    this.options.purgeEmptyProperties = v;
                 })
             );
 
         // Sort
         let sortModeRow: Setting;
         new Setting(contentEl)
-            .setName("Sort frontmatter")
-            .setDesc("Reorder frontmatter fields")
+            .setName("Sort properties")
+            .setDesc("Reorder properties")
             .addToggle((toggle) =>
                 toggle.setValue(this.options.runSort).onChange((v) => {
                     this.options.runSort = v;
@@ -147,8 +147,8 @@ export class VaultCurationModal extends Modal {
                     .setButtonText("Run")
                     .setCta()
                     .onClick(() => {
-                        if (!this.options.addMissingFields && this.options.removeFields === "never" &&
-                            !this.options.purgeEmptyFields && !this.options.runSort && !this.options.runReshelve) {
+                        if (!this.options.addMissingProperties && this.options.removeProperties === "never" &&
+                            !this.options.purgeEmptyProperties && !this.options.runSort && !this.options.runReshelve) {
                             // Nothing selected — show inline hint
                             const hint = contentEl.createEl("p", {
                                 text: "Please enable at least one operation.",

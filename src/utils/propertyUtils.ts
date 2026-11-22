@@ -1,10 +1,10 @@
 /**
- * Generate a random alphanumeric field ID.
+ * Generate a random alphanumeric property ID.
  *
  * Length 6 matches Metadata Menu's own convention (gives ~56 billion combos;
  * collision risk in any real vault is negligible).
  */
-export function generateFieldId(): string {
+export function generatePropertyId(): string {
     const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     let id = "";
     for (let i = 0; i < 6; i++) {

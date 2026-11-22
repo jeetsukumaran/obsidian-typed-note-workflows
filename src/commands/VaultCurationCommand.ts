@@ -1,7 +1,7 @@
 import { App, Notice, TFile, TFolder } from "obsidian";
 import { TypedNoteWorkflowsSettings, CleanupOptions } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { FrontmatterService } from "../services/FrontmatterService";
+import { NotePropertiesService } from "../services/NotePropertiesService";
 import { TypedNoteUpdateService } from "../services/TypedNoteUpdateService";
 import { VaultCurationModal, VaultCurationOptions } from "../modals/VaultCurationModal";
 
@@ -14,7 +14,7 @@ export async function curateVault(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService,
-    frontmatterService: FrontmatterService,
+    notePropertiesService: NotePropertiesService,
     defaults?: Partial<VaultCurationOptions>
 ): Promise<void> {
     const modal = new VaultCurationModal(app, settings, defaults);
@@ -41,20 +41,20 @@ export async function curateVault(
     new Notice(`Starting curation on ${files.length} file(s)…`);
 
     const totals = { added: 0, purged: 0, sorted: 0, reshelved: 0, errors: 0 };
-    const typedNoteUpdates = new TypedNoteUpdateService(app, settings, noteTypeService, frontmatterService);
-    const editMetadata = opts.addMissingFields || opts.removeFields !== "never" || opts.purgeEmptyFields || opts.runSort;
+    const typedNoteUpdates = new TypedNoteUpdateService(app, settings, noteTypeService, notePropertiesService);
+    const editProperties = opts.addMissingProperties || opts.removeProperties !== "never" || opts.purgeEmptyProperties || opts.runSort;
     const cleanupOptions: CleanupOptions = {
-        preserveDefinedFields: !opts.purgeEmptyFields,
-        removeUndefinedFields: opts.removeFields === "all",
-        removeEmptyUndefinedFields: opts.purgeEmptyFields || opts.removeFields !== "never",
-        addMissingFields: opts.addMissingFields,
+        preserveDefinedProperties: !opts.purgeEmptyProperties,
+        removeUndefinedProperties: opts.removeProperties === "all",
+        removeEmptyUndefinedProperties: opts.purgeEmptyProperties || opts.removeProperties !== "never",
+        addMissingProperties: opts.addMissingProperties,
         sortMode: opts.runSort ? opts.sortMode : "none",
     };
 
     for (const file of files) {
         try {
-            if (editMetadata) {
-                const stats = await frontmatterService.cleanFrontmatter(file, cleanupOptions);
+            if (editProperties) {
+                const stats = await notePropertiesService.cleanProperties(file, cleanupOptions);
                 totals.added += stats.added.length;
                 totals.purged += stats.removed.length;
                 if (opts.runSort) totals.sorted++;
@@ -125,8 +125,8 @@ function buildSummaryMessage(
     total: number
 ): string {
     const parts: string[] = [`Processed ${total} file(s)`];
-    if (totals.added) parts.push(`added ${totals.added} field(s)`);
-    if (totals.purged) parts.push(`purged ${totals.purged} field(s)`);
+    if (totals.added) parts.push(`added ${totals.added} properties`);
+    if (totals.purged) parts.push(`purged ${totals.purged} properties`);
     if (totals.sorted) parts.push(`sorted ${totals.sorted}`);
     if (totals.reshelved) parts.push(`reshelved ${totals.reshelved}`);
     if (totals.errors) parts.push(`${totals.errors} error(s) — see console`);

@@ -1,27 +1,28 @@
-import { App, Notice } from "obsidian";
+import { App, Notice, TFile } from "obsidian";
 import { NoteTypeAssignmentOptions, TypedNoteWorkflowsSettings } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { FrontmatterService } from "../services/FrontmatterService";
+import { NotePropertiesService } from "../services/NotePropertiesService";
 import { AssignNoteTypeModal } from "../modals/AssignNoteTypeModal";
-import { getActiveFileWithMeta } from "../utils/helpers";
+import { getFileWithProperties } from "../utils/helpers";
 import { TypedNoteAssignmentDraft } from "../services/TypedNoteAssignmentDraft";
-import { TypedNoteFieldsModal } from "../modals/TypedNoteFieldsModal";
+import { TypedNotePropertiesModal } from "../modals/TypedNotePropertiesModal";
 
-/** Assign the active note to a chosen note type, with remembered metadata and location options. */
+/** Assign the selected or active note, with remembered properties and location options. */
 export async function assignNoteType(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService,
-    frontmatterService: FrontmatterService,
-    saveOptions: (options: NoteTypeAssignmentOptions) => Promise<void>
+    notePropertiesService: NotePropertiesService,
+    saveOptions: (options: NoteTypeAssignmentOptions) => Promise<void>,
+    targetFile?: TFile
 ): Promise<void> {
-    const active = getActiveFileWithMeta(app);
+    const active = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!active) return;
 
     try {
         const noteTypeNames = noteTypeService.getAvailableNoteTypeNames();
         if (!noteTypeNames?.length) return;
-        const currentNoteType = noteTypeService.getPrimaryNoteType(active.file, active.frontmatter);
+        const currentNoteType = noteTypeService.getPrimaryNoteType(active.file, active.properties);
         const rememberedNoteType = settings.noteTypeAssignment.targetNoteType;
         const targetNoteType = noteTypeNames.includes(rememberedNoteType) ? rememberedNoteType
             : typeof currentNoteType === "string" && noteTypeNames.includes(currentNoteType) ? currentNoteType : noteTypeNames[0];
@@ -34,10 +35,10 @@ export async function assignNoteType(
         await saveOptions(options);
 
         const { file } = active;
-        const draft = new TypedNoteAssignmentDraft(app, file, settings, noteTypeService, frontmatterService, options);
+        const draft = new TypedNoteAssignmentDraft(app, file, settings, noteTypeService, notePropertiesService, options);
         await draft.initialize();
-        const prepared = await new TypedNoteFieldsModal(app, draft, {
-            title: "Edit fields for new note type", submitLabel: "Assign note type", locationOverrides: false,
+        const prepared = await new TypedNotePropertiesModal(app, draft, {
+            title: "Edit properties for new note type", submitLabel: "Assign note type", locationOverrides: false,
         }).openAndSave();
         if (!prepared) return;
         new Notice(`Assigned to "${options.targetNoteType}": added ${prepared.added}, removed ${prepared.removed}. ${file.path}`);

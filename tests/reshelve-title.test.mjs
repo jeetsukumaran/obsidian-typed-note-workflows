@@ -10,10 +10,10 @@ const reshelve = env => env.reshelve();
 async function openPrompt(env, completion = reshelve(env)) {
     await new Promise(resolve => setImmediate(resolve));
     const modal = env.modals.at(-1);
-    if (modal instanceof env.classes.TypedNoteFieldsModal) {
+    if (modal instanceof env.classes.TypedNotePropertiesModal) {
         const allRows = el => [...el.rows, ...el.children.flatMap(allRows)];
         const controls = allRows(modal.contentEl);
-        const input = controls.find(row => row.name === env.plugin.settings.fields.title).controls[0];
+        const input = controls.find(row => row.name === env.plugin.settings.propertyNames.title).controls[0];
         return { completion, modal, input, get error() { return modal.errorEl.text; },
             click(text) {
                 if (text === "Cancel") return modal.close();
@@ -48,7 +48,7 @@ for (const [label, title] of [["missing", undefined], ["null", null], ["empty", 
     });
 }
 
-test("reshelve uses the entered title for metadata, filename, and folder templates", async () => {
+test("reshelve uses the entered title for properties, filename, and folder templates", async () => {
     const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md", settings: {
         pathMappings: [["^project$", "content/{{ title }}"]],
     } });
@@ -77,9 +77,9 @@ for (const action of ["Cancel", "close", "empty submission"]) {
     });
 }
 
-test("reshelve uses the configured title field and preserves a real title", async () => {
+test("reshelve uses the configured title property and preserves a real title", async () => {
     const env = await assignmentHost({ frontmatter: { ...frontmatter, title: "Unrelated title", heading: "" },
-        path: "inbox/foo-bar.md", settings: { fields: { title: "heading", type: "" } },
+        path: "inbox/foo-bar.md", settings: { propertyNames: { title: "heading", type: "" } },
     });
     const prompt = await openPrompt(env);
     prompt.click("OK");
@@ -87,11 +87,11 @@ test("reshelve uses the configured title field and preserves a real title", asyn
     assert.equal(env.frontmatter.heading, "foo-bar");
     assert.equal(env.frontmatter.title, "Unrelated title");
     await reshelve(env);
-    assert.equal(env.modals.filter(modal => modal instanceof env.classes.InputModal).length, 1, "A saved title must not prompt again despite stale cached metadata");
+    assert.equal(env.modals.filter(modal => modal instanceof env.classes.InputModal).length, 1, "A saved title must not prompt again despite stale cached properties");
     assert.equal(env.writes.length, 1);
 });
 
-test("reshelve does not prompt or write metadata when the title is present", async () => {
+test("reshelve does not prompt or write properties when the title is present", async () => {
     const env = await assignmentHost({ frontmatter: { ...frontmatter, title: "Existing title" }, path: "inbox/foo-bar.md" });
     await reshelve(env);
     assert.equal(env.modals.filter(modal => modal instanceof env.classes.InputModal).length, 0);
@@ -99,7 +99,7 @@ test("reshelve does not prompt or write metadata when the title is present", asy
     assert.equal(env.file.path, "content/project/20240102T0304--Existing title.md");
 });
 
-test("reshelve does not overwrite metadata edited while the title prompt was open", async () => {
+test("reshelve does not overwrite properties edited while the title prompt was open", async () => {
     const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md" });
     const prompt = await openPrompt(env);
     await env.app.fileManager.processFrontMatter(env.file, current => { current.title = "Written elsewhere"; });
@@ -115,7 +115,7 @@ test("vault curation also prompts before reshelving a note without a title", asy
     const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md" });
     env.classes.VaultCurationModal.prototype.openAndGetValue = async () => ({
         directory: "inbox", recursive: true, includePattern: "", excludePattern: "",
-        addMissingFields: false, removeFields: "never", purgeEmptyFields: false,
+        addMissingProperties: false, removeProperties: "never", purgeEmptyProperties: false,
         runSort: false, runReshelve: true, autoRename: true,
     });
     const prompt = await openPrompt(env, env.plugin.commands.get("curate-vault").callback());
@@ -139,7 +139,7 @@ function startAssignment(env, bulk) {
 for (const operation of ["reshelve", "reassign"]) {
     const start = env => operation === "reshelve" ? reshelve(env) : env.assign();
     for (const failure of ["folder", "rename", "write"]) {
-        test(`${operation}: ${failure} failure preserves the original metadata and path`, async () => {
+        test(`${operation}: ${failure} failure preserves the original properties and path`, async () => {
             const original = { ...frontmatter, fileClass: "old" };
             const env = await assignmentHost({ frontmatter: original, path: "inbox/foo-bar.md", failure });
             const prompt = await openPrompt(env, start(env));
@@ -152,7 +152,7 @@ for (const operation of ["reshelve", "reassign"]) {
             assert.match(operation === "reassign" ? prompt.error : env.notices.at(-1), operation === "reassign" ? /failed/i : /Could not/);
         });
     }
-    test(`${operation}: a destination collision leaves the entered title and other metadata unapplied`, async () => {
+    test(`${operation}: a destination collision leaves the entered title and other properties unapplied`, async () => {
         const original = { ...frontmatter, fileClass: "old" };
         const type = operation === "reshelve" ? "old" : "project";
         const env = await assignmentHost({ frontmatter: original, path: "inbox/foo-bar.md",
@@ -180,8 +180,8 @@ for (const options of [{ updateFileLocation: false }, { autoRename: false }]) {
 
 test("reassignment saves an explicitly entered custom title even if strict removal excludes it from the schema", async () => {
     const env = await assignmentHost({ frontmatter: { fileClass: "old", heading: "", remove: "Old data" }, path: "inbox/foo-bar.md",
-        settings: { fields: { title: "heading" } }, schemas: { old: { fields: [] }, project: { fields: [] } },
-        options: { removeFields: "all", addMissingFields: false },
+        settings: { propertyNames: { title: "heading" } }, schemas: { old: { fields: [] }, project: { fields: [] } },
+        options: { removeProperties: "all", addMissingProperties: false },
     });
     const prompt = await openPrompt(env, env.assign());
     prompt.click("OK");
@@ -190,14 +190,14 @@ test("reassignment saves an explicitly entered custom title even if strict remov
     assert.match(env.file.path, /--foo-bar\.md$/);
 });
 
-test("reassignment retains a new title in the requested field order after destination schema resolution", async () => {
+test("reassignment retains a new title in the requested property order after destination schema resolution", async () => {
     const env = await assignmentHost({ frontmatter: { ...frontmatter, fileClass: "old" }, path: "inbox/foo-bar.md",
         schemas: { old: { fields: [] }, project: { fields: [] }, destination: {
             filesPaths: ["content/project"], fields: [
                 { name: "folderField", type: "Input" }, { name: "title", type: "Input" },
             ], fieldsOrder: ["folderField", "title"],
         } },
-        options: { removeFields: "all" },
+        options: { removeProperties: "all" },
     });
     const prompt = await openPrompt(env, env.assign());
     prompt.click("OK");

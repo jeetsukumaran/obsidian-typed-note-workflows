@@ -1,22 +1,22 @@
 import { App, Notice, TFile } from "obsidian";
 import { TypedNoteWorkflowsSettings } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { FrontmatterService } from "../services/FrontmatterService";
+import { NotePropertiesService } from "../services/NotePropertiesService";
 import { TypedNoteUpdateService } from "../services/TypedNoteUpdateService";
 import { BulkRenameFilesModal } from "../modals/BulkRenameFilesModal";
-import { getFileWithMeta } from "../utils/helpers";
+import { getFileWithProperties } from "../utils/helpers";
 import { collectFiles } from "./VaultCurationCommand";
 
 /** Apply filename rules to the selected or active note without reshelving it. */
 export async function renameTypedNoteFile(
     app: App, settings: TypedNoteWorkflowsSettings,
-    noteTypes: NoteTypeService, frontmatter: FrontmatterService,
+    noteTypes: NoteTypeService, properties: NotePropertiesService,
     targetFile?: TFile
 ): Promise<void> {
-    const target = getFileWithMeta(app, targetFile ?? app.workspace.getActiveFile());
+    const target = getFileWithProperties(app, targetFile ?? app.workspace.getActiveFile());
     if (!target) return;
     try {
-        const result = await new TypedNoteUpdateService(app, settings, noteTypes, frontmatter).rename(target.file);
+        const result = await new TypedNoteUpdateService(app, settings, noteTypes, properties).rename(target.file);
         if (!result) return;
         new Notice(result.moved ? "Updated name" : "Filename already matches current rules");
     } catch (error) {
@@ -28,7 +28,7 @@ export async function renameTypedNoteFile(
 /** Apply filename rules to the same folder scope supported by bulk reshelving. */
 export async function bulkRenameTypedNoteFiles(
     app: App, settings: TypedNoteWorkflowsSettings,
-    noteTypes: NoteTypeService, frontmatter: FrontmatterService,
+    noteTypes: NoteTypeService, properties: NotePropertiesService,
     directory: string = ""
 ): Promise<void> {
     const options = await new BulkRenameFilesModal(app, directory).openAndGetValue();
@@ -48,7 +48,7 @@ export async function bulkRenameTypedNoteFiles(
         return;
     }
     new Notice(`Updating names for ${files.length} file(s)…`);
-    const updates = new TypedNoteUpdateService(app, settings, noteTypes, frontmatter);
+    const updates = new TypedNoteUpdateService(app, settings, noteTypes, properties);
     const totals = { renamed: 0, unchanged: 0, skipped: 0, errors: 0 };
     for (const file of files) {
         try {

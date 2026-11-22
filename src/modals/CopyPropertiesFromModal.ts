@@ -1,10 +1,10 @@
 import { App, Modal, Setting } from "obsidian";
-import { FieldDefinition } from "../types";
-import { generateFieldId } from "../utils/fieldUtils";
+import { PropertyDefinition } from "../types";
+import { generatePropertyId } from "../utils/propertyUtils";
 
 // ── Internal data model ────────────────────────────────────────────────────
 
-interface FieldEntry {
+interface PropertyEntry {
     /** Original name in the source note type */
     readonly sourceName: string;
     /** Editable name; defaults to sourceName */
@@ -12,76 +12,76 @@ interface FieldEntry {
     readonly type: string;
     readonly options: Record<string, unknown>;
     readonly path: string;
-    /** Whether the field is selected for copying */
+    /** Whether the property is selected for copying */
     included: boolean;
     /**
-     * True when a field with this name already exists in the target.
-     * Pre-existing fields default to unchecked; if the user checks them
+     * True when a property with this name already exists in the target.
+     * Pre-existing properties default to unchecked; if the user checks them
      * the copied definition will overwrite the existing one.
      */
     readonly existsInTarget: boolean;
-    /** Fresh ID — used only for new fields; overwritten fields keep their target ID */
+    /** Fresh ID — used only for new properties; overwritten properties keep their target ID */
     readonly newId: string;
 }
 
 /** Result handed back to the command when the user confirms */
-export interface CopyFieldsResult {
-    /** Fields the user selected, in the order they arranged them */
-    fields: FieldDefinition[];
+export interface CopyPropertiesResult {
+    /** Properties the user selected, in the order they arranged them */
+    properties: PropertyDefinition[];
     /** Ordered IDs — for `fieldsOrder` merging in the target fileClass */
-    fieldsOrder: string[];
-    /** Names of fields that will overwrite an existing definition in the target */
+    propertyOrder: string[];
+    /** Names of properties that will overwrite an existing definition in the target */
     overwriteNames: Set<string>;
 }
 
 // ── Modal ──────────────────────────────────────────────────────────────────
 
 /**
- * Modal for "Copy fields from …" — copies a subset of fields from a source
+ * Modal for "Copy properties from …" — copies a subset of properties from a source
  * type into a target note type that already exists.
  *
  * Differences from {@link CloneNoteTypeModal}:
  *  - No name input (the target already has a name).
- *  - Fields that already exist in the target are shown with an "overwrite"
+ *  - Properties that already exist in the target are shown with an "overwrite"
  *    badge and default to **unchecked**; the user must explicitly opt in to
  *    replacing them.
- *  - Fields new to the target default to **checked**.
+ *  - Properties new to the target default to **checked**.
  *  - Drag / ↑↓ reordering and rename inputs behave identically to the clone modal.
  */
-export class CopyFieldsFromModal extends Modal {
+export class CopyPropertiesFromModal extends Modal {
     private sourceName: string;
     private targetName: string;
-    private entries: FieldEntry[];
+    private entries: PropertyEntry[];
 
     private submitted = false;
-    private onSubmit: ((result: CopyFieldsResult | null) => void) | null = null;
+    private onSubmit: ((result: CopyPropertiesResult | null) => void) | null = null;
 
-    private fieldListEl: HTMLElement | null = null;
+    private propertyListEl: HTMLElement | null = null;
     private errorEl: HTMLElement | null = null;
 
     constructor(
         app: App,
         sourceName: string,
-        sourceFields: FieldDefinition[],
+        sourceProperties: PropertyDefinition[],
         targetName: string,
-        targetFieldNames: Set<string>
+        targetPropertyNames: Set<string>
     ) {
         super(app);
         this.sourceName = sourceName;
         this.targetName = targetName;
 
-        this.entries = sourceFields.map((f) => {
-            const existsInTarget = targetFieldNames.has(f.name);
+        this.entries = sourceProperties.map((f) => {
+            const existsInTarget = targetPropertyNames.has(f.name);
             return {
                 sourceName: f.name,
                 displayName: f.name,
                 type: f.type ?? "Input",
                 options: (f.options as Record<string, unknown>) ?? {},
                 path: ((f as unknown) as Record<string, unknown>).path as string ?? "",
-                // Pre-existing fields default unchecked; new fields default checked.
+                // Pre-existing properties default unchecked; new properties default checked.
                 included: !existsInTarget,
                 existsInTarget,
-                newId: generateFieldId(),
+                newId: generatePropertyId(),
             };
         });
     }
@@ -91,27 +91,27 @@ export class CopyFieldsFromModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.addClass("copy-fields-from-modal");
+        contentEl.addClass("copy-properties-from-modal");
 
-        contentEl.createEl("h2", { text: "Copy fields from…" });
+        contentEl.createEl("h2", { text: "Copy properties from…" });
 
-        const metaEl = contentEl.createDiv({ cls: "copy-fields-meta" });
-        metaEl.createSpan({ cls: "copy-fields-source-label", text: this.sourceName });
-        metaEl.createSpan({ cls: "copy-fields-arrow", text: " → " });
-        metaEl.createSpan({ cls: "copy-fields-target-label", text: this.targetName });
+        const metaEl = contentEl.createDiv({ cls: "copy-properties-meta" });
+        metaEl.createSpan({ cls: "copy-properties-source-label", text: this.sourceName });
+        metaEl.createSpan({ cls: "copy-properties-arrow", text: " → " });
+        metaEl.createSpan({ cls: "copy-properties-target-label", text: this.targetName });
 
         // Legend
-        const legendEl = contentEl.createEl("p", { cls: "copy-fields-legend" });
-        legendEl.createSpan({ text: "Checked fields will be copied. " });
+        const legendEl = contentEl.createEl("p", { cls: "copy-properties-legend" });
+        legendEl.createSpan({ text: "Checked properties will be copied. " });
         const overwriteSpan = legendEl.createSpan({
-            cls: "copy-fields-overwrite-badge copy-fields-overwrite-badge--inline",
+            cls: "copy-properties-overwrite-badge copy-properties-overwrite-badge--inline",
             text: "overwrite",
         });
-        overwriteSpan.setAttr("title", "This field already exists in the target note type");
-        legendEl.createSpan({ text: " fields already exist in the target and are unchecked by default — check to replace them." });
+        overwriteSpan.setAttr("title", "This property already exists in the target note type");
+        legendEl.createSpan({ text: " properties already exist in the target and are unchecked by default — check to replace them." });
 
-        this.fieldListEl = contentEl.createDiv({ cls: "clone-field-list" });
-        this.renderFieldRows(this.fieldListEl);
+        this.propertyListEl = contentEl.createDiv({ cls: "clone-property-list" });
+        this.renderPropertyRows(this.propertyListEl);
 
         // Error message
         this.errorEl = contentEl.createEl("p", {
@@ -133,7 +133,7 @@ export class CopyFieldsFromModal extends Modal {
 
     onClose(): void {
         this.contentEl.empty();
-        this.fieldListEl = null;
+        this.propertyListEl = null;
         this.errorEl = null;
 
         if (this.onSubmit) {
@@ -145,16 +145,16 @@ export class CopyFieldsFromModal extends Modal {
 
     // ── Public API ───────────────────────────────────────────────────────────
 
-    openAndGetValue(): Promise<CopyFieldsResult | null> {
+    openAndGetValue(): Promise<CopyPropertiesResult | null> {
         return new Promise((resolve) => {
             this.onSubmit = resolve;
             this.open();
         });
     }
 
-    // ── Field rows ────────────────────────────────────────────────────────────
+    // ── Property rows ────────────────────────────────────────────────────────────
 
-    private renderFieldRows(container: HTMLElement): void {
+    private renderPropertyRows(container: HTMLElement): void {
         container.empty();
 
         let dragSourceIndex = -1;
@@ -163,12 +163,12 @@ export class CopyFieldsFromModal extends Modal {
             const entry = this.entries[i];
 
             const rowEl = container.createDiv({
-                cls: "mapping-row clone-field-row",
+                cls: "mapping-row clone-property-row",
             });
             rowEl.setAttr("draggable", "true");
             rowEl.setAttr(
                 "aria-label",
-                `Field ${i + 1} of ${this.entries.length}: ${entry.displayName}`
+                `Property ${i + 1} of ${this.entries.length}: ${entry.displayName}`
             );
 
             // ── Drag handle ──────────────────────────────────────────────────
@@ -219,7 +219,7 @@ export class CopyFieldsFromModal extends Modal {
                 const [moved] = this.entries.splice(dragSourceIndex, 1);
                 this.entries.splice(i, 0, moved);
                 dragSourceIndex = -1;
-                this.renderFieldRows(container);
+                this.renderPropertyRows(container);
             });
 
             // ── ↑ / ↓ reorder buttons ────────────────────────────────────────
@@ -229,58 +229,58 @@ export class CopyFieldsFromModal extends Modal {
                 cls: "mapping-reorder-btn",
                 text: "↑",
             });
-            upBtn.setAttr("aria-label", "Move field up");
+            upBtn.setAttr("aria-label", "Move property up");
             upBtn.setAttr("title", "Move up");
             if (i === 0) upBtn.setAttr("disabled", "true");
             upBtn.addEventListener("click", (e) => {
                 e.preventDefault();
                 if (i === 0) return;
                 [this.entries[i - 1], this.entries[i]] = [this.entries[i], this.entries[i - 1]];
-                this.renderFieldRows(container);
+                this.renderPropertyRows(container);
             });
 
             const downBtn = reorderGroup.createEl("button", {
                 cls: "mapping-reorder-btn",
                 text: "↓",
             });
-            downBtn.setAttr("aria-label", "Move field down");
+            downBtn.setAttr("aria-label", "Move property down");
             downBtn.setAttr("title", "Move down");
             if (i === this.entries.length - 1) downBtn.setAttr("disabled", "true");
             downBtn.addEventListener("click", (e) => {
                 e.preventDefault();
                 if (i === this.entries.length - 1) return;
                 [this.entries[i], this.entries[i + 1]] = [this.entries[i + 1], this.entries[i]];
-                this.renderFieldRows(container);
+                this.renderPropertyRows(container);
             });
 
             // ── Checkbox ─────────────────────────────────────────────────────
             const checkbox = rowEl.createEl("input", {
-                cls: "clone-field-checkbox",
+                cls: "clone-property-checkbox",
             });
             checkbox.type = "checkbox";
             checkbox.checked = entry.included;
-            checkbox.setAttr("aria-label", `Copy field "${entry.displayName}"`);
+            checkbox.setAttr("aria-label", `Copy property "${entry.displayName}"`);
 
             checkbox.addEventListener("change", () => {
                 this.entries[i].included = checkbox.checked;
                 nameInput.disabled = !checkbox.checked;
                 if (!checkbox.checked) {
-                    nameInput.addClass("clone-field-name-input--disabled");
+                    nameInput.addClass("clone-property-name-input--disabled");
                 } else {
-                    nameInput.removeClass("clone-field-name-input--disabled");
+                    nameInput.removeClass("clone-property-name-input--disabled");
                 }
             });
 
             // ── Name input ───────────────────────────────────────────────────
             const nameInput = rowEl.createEl("input", {
-                cls: "clone-field-name-input",
+                cls: "clone-property-name-input",
             });
             nameInput.type = "text";
             nameInput.value = entry.displayName;
             nameInput.placeholder = entry.sourceName;
             nameInput.disabled = !entry.included;
-            if (!entry.included) nameInput.addClass("clone-field-name-input--disabled");
-            nameInput.setAttr("aria-label", `Rename field (source: ${entry.sourceName})`);
+            if (!entry.included) nameInput.addClass("clone-property-name-input--disabled");
+            nameInput.setAttr("aria-label", `Rename property (source: ${entry.sourceName})`);
 
             nameInput.addEventListener("input", () => {
                 const val = nameInput.value.trim();
@@ -294,19 +294,19 @@ export class CopyFieldsFromModal extends Modal {
                 }
             });
 
-            // ── Field type badge ───────────────────────────────────────────────────
+            // ── Property type badge ───────────────────────────────────────────────────
             rowEl.createSpan({
-                cls: "clone-field-type-badge",
+                cls: "clone-property-type-badge",
                 text: entry.type,
             });
 
-            // ── Overwrite badge (only for fields already in target) ───────────
+            // ── Overwrite badge (only for properties already in target) ───────────
             if (entry.existsInTarget) {
                 const badge = rowEl.createSpan({
-                    cls: "copy-fields-overwrite-badge",
+                    cls: "copy-properties-overwrite-badge",
                     text: "overwrite",
                 });
-                badge.setAttr("title", "This field already exists in the target note type. Check to replace its definition.");
+                badge.setAttr("title", "This property already exists in the target note type. Check to replace its definition.");
             }
         }
     }
@@ -316,7 +316,7 @@ export class CopyFieldsFromModal extends Modal {
     private trySubmit(): void {
         if (!this.entries.some((e) => e.included)) {
             if (this.errorEl) {
-                this.errorEl.textContent = "Select at least one field to copy.";
+                this.errorEl.textContent = "Select at least one property to copy.";
                 this.errorEl.removeClass("is-hidden");
             }
             return;
@@ -327,13 +327,13 @@ export class CopyFieldsFromModal extends Modal {
 
     // ── Result builder ────────────────────────────────────────────────────────
 
-    private buildResult(): CopyFieldsResult {
+    private buildResult(): CopyPropertiesResult {
         const included = this.entries.filter((e) => e.included);
         const overwriteNames = new Set(
             included.filter((e) => e.existsInTarget).map((e) => e.displayName)
         );
 
-        const fields: FieldDefinition[] = included.map((e) => ({
+        const properties: PropertyDefinition[] = included.map((e) => ({
             id: e.newId,
             name: e.displayName,
             type: e.type,
@@ -341,8 +341,8 @@ export class CopyFieldsFromModal extends Modal {
             ...(e.path ? { path: e.path } : {}),
         }));
 
-        const fieldsOrder = included.map((e) => e.newId);
+        const propertyOrder = included.map((e) => e.newId);
 
-        return { fields, fieldsOrder, overwriteNames };
+        return { properties, propertyOrder, overwriteNames };
     }
 }

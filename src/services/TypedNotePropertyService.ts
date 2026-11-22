@@ -1,6 +1,6 @@
 import { App, moment, parseYaml, TFile } from "obsidian";
 import { getBaseRows, isBasesAvailable } from "obsidian-bases-adapter";
-import { FieldDefinition } from "../types";
+import { PropertyDefinition } from "../types";
 
 export interface FileCandidate {
     file: TFile;
@@ -8,14 +8,14 @@ export interface FileCandidate {
     group?: string | null;
 }
 
-export interface TypedNoteField {
-    definition: FieldDefinition;
+export interface TypedNoteProperty {
+    definition: PropertyDefinition;
     kind: string;
     text: string;
     checked: boolean;
     links: FileCandidate[];
-    children: TypedNoteField[];
-    items: TypedNoteField[][];
+    children: TypedNoteProperty[];
+    items: TypedNoteProperty[][];
     choices: string[];
     selectedChoices: string[];
     hint: string;
@@ -35,23 +35,23 @@ const LINK_TYPES = new Set(["file", "multifile", "media", "multimedia"]);
 const LIST_TYPES = new Set(["multi", "multiinput", "list", "cycleduration"]);
 const MEDIA_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "bmp", "avif", "mp3", "wav", "ogg", "m4a", "flac", "mp4", "webm", "mov", "mkv", "pdf"]);
 
-export function fieldOptions(field: FieldDefinition): Record<string, unknown> {
-    return !Array.isArray(field.options) ? field.options ?? {} : {};
+export function propertyOptions(property: PropertyDefinition): Record<string, unknown> {
+    return !Array.isArray(property.options) ? property.options ?? {} : {};
 }
 
-function textOption(field: FieldDefinition, key: string): string | undefined {
-    const value = fieldOptions(field)[key];
+function textOption(property: PropertyDefinition, key: string): string | undefined {
+    const value = propertyOptions(property)[key];
     return typeof value === "string" && value.trim() ? value : undefined;
 }
 
-export function isLinkField(field: TypedNoteField): boolean { return LINK_TYPES.has(field.kind); }
-export function isListField(field: TypedNoteField): boolean { return LIST_TYPES.has(field.kind); }
-export function fieldChanged(field: TypedNoteField): boolean {
-    return field.dirty || field.children.some(fieldChanged) || field.items.some(item => item.some(fieldChanged));
+export function isLinkProperty(property: TypedNoteProperty): boolean { return LINK_TYPES.has(property.kind); }
+export function isListProperty(property: TypedNoteProperty): boolean { return LIST_TYPES.has(property.kind); }
+export function propertyChanged(property: TypedNoteProperty): boolean {
+    return property.dirty || property.children.some(propertyChanged) || property.items.some(item => item.some(propertyChanged));
 }
 
 /** Extra retained properties still have an editable, lossless representation. */
-export function inferredField(name: string, value: unknown): FieldDefinition {
+export function inferredProperty(name: string, value: unknown): PropertyDefinition {
     const type = typeof value === "boolean" ? "Boolean" : typeof value === "number" ? "Number"
         : Array.isArray(value) && value.every(item => typeof item === "string") ? "MultiInput"
         : value && typeof value === "object" ? "JSON" : "Input";
@@ -59,45 +59,45 @@ export function inferredField(name: string, value: unknown): FieldDefinition {
 }
 
 /** Typed draft values and FileClass's choices/link conventions, without writing a note. */
-export class TypedNoteFieldService {
+export class TypedNotePropertyService {
     constructor(
         private app: App,
-        private definitions: FieldDefinition[],
-        private dateFormat: (field: FieldDefinition) => string | undefined,
+        private definitions: PropertyDefinition[],
+        private dateFormat: (property: PropertyDefinition) => string | undefined,
         private now: Date,
         private contextFilePath?: string
     ) {}
 
-    async makeFields(definitions: FieldDefinition[], existing: Record<string, unknown> = {}): Promise<TypedNoteField[]> {
+    async makeProperties(definitions: PropertyDefinition[], existing: Record<string, unknown> = {}): Promise<TypedNoteProperty[]> {
         return Promise.all(definitions.map(async definition => {
             const kind = definition.type.toLowerCase();
-            const field: TypedNoteField = {
+            const property: TypedNoteProperty = {
                 definition, kind, text: "", checked: false, links: [], children: [], items: [], choices: [], selectedChoices: [], hint: "", dirty: false,
             };
-            if (DATE_FORMATS[kind]) field.text = moment(this.now).format(DATE_FORMATS[kind]);
-            if (kind === "object") field.children = await this.makeChildren(field);
-            if (["json", "yaml", "object"].includes(kind) && !field.children.length) field.text = "{}";
-            if (kind === "objectlist" && !this.childDefinitions(field).length) field.text = "[]";
+            if (DATE_FORMATS[kind]) property.text = moment(this.now).format(DATE_FORMATS[kind]);
+            if (kind === "object") property.children = await this.makeChildren(property);
+            if (["json", "yaml", "object"].includes(kind) && !property.children.length) property.text = "{}";
+            if (kind === "objectlist" && !this.childDefinitions(property).length) property.text = "[]";
             if (["select", "cycle", "multi"].includes(kind)) {
-                try { field.choices = await this.choices(definition); }
-                catch (error) { field.hint = `Choices unavailable: ${error instanceof Error ? error.message : String(error)}. Enter values below.`; }
+                try { property.choices = await this.choices(definition); }
+                catch (error) { property.hint = `Choices unavailable: ${error instanceof Error ? error.message : String(error)}. Enter values below.`; }
                 if (textOption(definition, "sourceType") === "ValuesFromBase") {
-                    field.hint += this.contextFilePath ? " Base filters use the saved note's values, not unsaved edits." : " Base filters using 'this' cannot see this unsaved typed note.";
+                    property.hint += this.contextFilePath ? " Base filters use the saved note's values, not unsaved edits." : " Base filters using 'this' cannot see this unsaved typed note.";
                 }
             }
-            if (Object.prototype.hasOwnProperty.call(existing, definition.name)) await this.hydrate(field, existing[definition.name]);
-            return field;
+            if (Object.prototype.hasOwnProperty.call(existing, definition.name)) await this.hydrate(property, existing[definition.name]);
+            return property;
         }));
     }
 
-    setDefinitions(definitions: FieldDefinition[]): void { this.definitions = definitions; }
+    setDefinitions(definitions: PropertyDefinition[]): void { this.definitions = definitions; }
 
-    private async hydrate(field: TypedNoteField, value: unknown): Promise<void> {
-        field.initial = { value };
-        if (value == null || value === "") { field.text = ""; return; }
-        const { kind } = field;
+    private async hydrate(property: TypedNoteProperty, value: unknown): Promise<void> {
+        property.initial = { value };
+        if (value == null || value === "") { property.text = ""; return; }
+        const { kind } = property;
         let compatible = true;
-        if (isLinkField(field)) {
+        if (isLinkProperty(property)) {
             const links = Array.isArray(value) ? value : [value];
             for (const link of links) {
                 const wiki = typeof link === "string" ? /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(link) : null;
@@ -110,89 +110,89 @@ export class TypedNoteFieldService {
                         markdown ? decodeURI(path) : path, this.contextFilePath ?? "") : null;
                 } catch { /* Keep unresolvable or malformed links verbatim in the raw editor. */ }
                 if (!file) { compatible = false; break; }
-                field.links.push({ file, display: wiki?.[2] ?? markdown?.[1] ?? file.basename });
+                property.links.push({ file, display: wiki?.[2] ?? markdown?.[1] ?? file.basename });
             }
             compatible &&= kind.startsWith("multi") ? Array.isArray(value) : typeof value === "string";
         } else if (kind === "boolean" || kind === "checkbox") {
             compatible = typeof value === "boolean";
-            field.checked = value === true;
+            property.checked = value === true;
         } else if (DATE_FORMATS[kind]) {
             const link = typeof value === "string" ? /^\[\[([^|\]]+)(?:\|([^\]]*))?\]\]$/.exec(value) : null;
             const text = link ? link[2] ?? link[1].split("/").pop() ?? "" : typeof value === "string" ? value : "";
-            const date = value instanceof Date ? moment(value) : moment(text, [this.dateFormat(field.definition) || DATE_FORMATS[kind], DATE_FORMATS[kind]], true);
+            const date = value instanceof Date ? moment(value) : moment(text, [this.dateFormat(property.definition) || DATE_FORMATS[kind], DATE_FORMATS[kind]], true);
             compatible = date.isValid();
-            field.text = compatible ? date.format(DATE_FORMATS[kind]) : "";
+            property.text = compatible ? date.format(DATE_FORMATS[kind]) : "";
         } else if (kind === "number") {
             compatible = typeof value === "number" && Number.isFinite(value);
-            field.text = typeof value === "number" ? String(value) : "";
-        } else if (kind === "object" && field.children.length) {
+            property.text = typeof value === "number" ? String(value) : "";
+        } else if (kind === "object" && property.children.length) {
             compatible = typeof value === "object" && !Array.isArray(value);
-            if (compatible) field.children = await this.makeFields(this.childDefinitions(field), value as Record<string, unknown>);
-        } else if (kind === "objectlist" && this.childDefinitions(field).length) {
+            if (compatible) property.children = await this.makeProperties(this.childDefinitions(property), value as Record<string, unknown>);
+        } else if (kind === "objectlist" && this.childDefinitions(property).length) {
             compatible = Array.isArray(value) && value.every(item => !!item && typeof item === "object" && !Array.isArray(item));
-            if (compatible) field.items = await Promise.all((value as Record<string, unknown>[]).map(async item => {
-                const children = await this.makeFields(this.childDefinitions(field), item);
+            if (compatible) property.items = await Promise.all((value as Record<string, unknown>[]).map(async item => {
+                const children = await this.makeProperties(this.childDefinitions(property), item);
                 if (children[0]) children[0].container = item;
                 return children;
             }));
         } else if (["json", "yaml", "object", "objectlist"].includes(kind)) {
-            field.text = JSON.stringify(value, null, 2);
-        } else if (isListField(field)) {
+            property.text = JSON.stringify(value, null, 2);
+        } else if (isListProperty(property)) {
             compatible = Array.isArray(value) && value.every(item => typeof item === "string");
             if (compatible) {
-                field.text = (value as string[]).join("\n");
-                field.selectedChoices = [...value as string[]];
-                if (field.choices.length) field.choices = [...new Set([...field.choices, ...value as string[]])];
+                property.text = (value as string[]).join("\n");
+                property.selectedChoices = [...value as string[]];
+                if (property.choices.length) property.choices = [...new Set([...property.choices, ...value as string[]])];
             }
         } else {
             compatible = typeof value === "string";
             if (compatible) {
-                field.text = value as string;
-                if (field.choices.length && !field.choices.includes(field.text)) field.choices.push(field.text);
+                property.text = value as string;
+                if (property.choices.length && !property.choices.includes(property.text)) property.choices.push(property.text);
             }
         }
-        if (!compatible) { field.raw = true; field.text = JSON.stringify(value, null, 2); }
+        if (!compatible) { property.raw = true; property.text = JSON.stringify(value, null, 2); }
     }
 
-    childDefinitions(field: TypedNoteField): FieldDefinition[] {
-        const { id, path } = field.definition;
+    childDefinitions(property: TypedNoteProperty): PropertyDefinition[] {
+        const { id, path } = property.definition;
         if (!id) return [];
         const childPath = path ? `${path}____${id}` : id;
         return this.definitions.filter(child => child.path === childPath);
     }
 
-    makeChildren(field: TypedNoteField): Promise<TypedNoteField[]> {
-        return this.makeFields(this.childDefinitions(field));
+    makeChildren(property: TypedNoteProperty): Promise<TypedNoteProperty[]> {
+        return this.makeProperties(this.childDefinitions(property));
     }
 
-    private async choices(field: FieldDefinition): Promise<string[]> {
-        const options = fieldOptions(field);
+    private async choices(property: PropertyDefinition): Promise<string[]> {
+        const options = propertyOptions(property);
         const source = options.sourceType;
         if (source === "ValuesFromDVQuery") throw new Error("Dataview choices require a saved note");
         if (source === "ValuesListNotePath") {
-            const path = textOption(field, "valuesListNotePath");
+            const path = textOption(property, "valuesListNotePath");
             if (!path) return [];
             const file = this.app.vault.getAbstractFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, "");
             if (!(file instanceof TFile)) throw new Error(`List note not found: ${path}`);
             return (await this.app.vault.read(file)).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         }
         if (source === "ValuesFromBase") {
-            const base = textOption(field, "baseFile"), column = textOption(field, "valuesColumn");
+            const base = textOption(property, "baseFile"), column = textOption(property, "valuesColumn");
             if (!base || !column) return [];
             if (!isBasesAvailable(this.app)) throw new Error("Bases is unavailable");
-            const result = await getBaseRows(this.app, base, textOption(field, "viewName"), this.contextFilePath);
+            const result = await getBaseRows(this.app, base, textOption(property, "viewName"), this.contextFilePath);
             const rows = result.groups ? result.groups.flatMap(group => group.rows) : result.rows;
             return [...new Set(rows.map(row => row.values[column]).filter((value): value is string => !!value))];
         }
-        const values = Array.isArray(field.options) ? field.options : options.valuesList ?? options;
+        const values = Array.isArray(property.options) ? property.options : options.valuesList ?? options;
         if (!values || typeof values !== "object") return [];
         return Object.values(values as Record<string, unknown>)
             .filter((value): value is string | number | boolean => ["string", "number", "boolean"].includes(typeof value))
             .map(value => String(value));
     }
 
-    async candidates(field: TypedNoteField, allFiles = false): Promise<{ items: FileCandidate[]; message: string }> {
-        const definition = field.definition;
+    async candidates(property: TypedNoteProperty, allFiles = false): Promise<{ items: FileCandidate[]; message: string }> {
+        const definition = property.definition;
         const base = textOption(definition, "baseFile");
         let message = "";
         if (base && !allFiles) {
@@ -213,7 +213,7 @@ export class TypedNoteFieldService {
                 }
             } else message = "Bases is unavailable. Showing all files.";
         }
-        const media = field.kind.includes("media");
+        const media = property.kind.includes("media");
         return {
             items: this.app.vault.getFiles()
                 .filter(file => media ? MEDIA_EXTENSIONS.has(file.extension.toLowerCase()) : file.extension === "md")
@@ -222,26 +222,26 @@ export class TypedNoteFieldService {
         };
     }
 
-    values(fields: TypedNoteField[], sourcePath: string, validate = true): Record<string, unknown> {
-        return Object.fromEntries(fields.map(field => [field.definition.name, this.value(field, sourcePath, validate)]));
+    values(properties: TypedNoteProperty[], sourcePath: string, validate = true): Record<string, unknown> {
+        return Object.fromEntries(properties.map(property => [property.definition.name, this.value(property, sourcePath, validate)]));
     }
 
-    private value(field: TypedNoteField, sourcePath: string, validate: boolean): unknown {
-        const { kind, text, definition } = field;
-        const options = fieldOptions(definition);
-        if (field.initial && !fieldChanged(field)) return field.initial.value;
-        if (field.raw) {
+    private value(property: TypedNoteProperty, sourcePath: string, validate: boolean): unknown {
+        const { kind, text, definition } = property;
+        const options = propertyOptions(definition);
+        if (property.initial && !propertyChanged(property)) return property.initial.value;
+        if (property.raw) {
             try { return JSON.parse(text) as unknown; }
             catch { throw new Error(`${definition.name}: enter valid JSON or use the schema input`); }
         }
-        if (isLinkField(field)) {
-            const links = field.links.map(({ file, display }) => {
+        if (isLinkProperty(property)) {
+            const links = property.links.map(({ file, display }) => {
                 if (validate && this.app.vault.getAbstractFileByPath(file.path) !== file) throw new Error(`Linked file no longer exists: ${file.path}`);
                 return this.app.fileManager.generateMarkdownLink(file, sourcePath, undefined, display === file.basename ? undefined : display);
             });
             return kind.startsWith("multi") ? links : links[0] ?? "";
         }
-        if (kind === "boolean" || kind === "checkbox") return field.checked;
+        if (kind === "boolean" || kind === "checkbox") return property.checked;
         if (kind === "number") {
             if (!text.trim()) return null;
             const value = Number(text);
@@ -266,8 +266,8 @@ export class TypedNoteFieldService {
             const alias = folder && (options.dateLinkAlias === true || options.dateLinkAlias === "true") ? `|${formatted}` : "";
             return `[[${folder}${formatted}${alias}]]`;
         }
-        if (kind === "object" && field.children.length) return { ...field.initial?.value as Record<string, unknown>, ...this.values(field.children, sourcePath, validate) };
-        if (kind === "objectlist" && this.childDefinitions(field).length) return field.items.map(item => {
+        if (kind === "object" && property.children.length) return { ...property.initial?.value as Record<string, unknown>, ...this.values(property.children, sourcePath, validate) };
+        if (kind === "objectlist" && this.childDefinitions(property).length) return property.items.map(item => {
             // Child editors carry their own original values; retain undeclared properties of each item too.
             const originalItem = item.find(child => child.container)?.container;
             return { ...originalItem, ...this.values(item, sourcePath, validate) };
@@ -280,8 +280,8 @@ export class TypedNoteFieldService {
             if (kind === "objectlist" && (!Array.isArray(value) || value.some(item => !item || typeof item !== "object" || Array.isArray(item)))) throw new Error(`${definition.name}: enter a list of objects`);
             return value;
         }
-        if (kind === "multi" && field.choices.length) return field.choices.filter(value => field.selectedChoices.includes(value));
-        if (isListField(field)) return text.split(/[,\r\n]+/).map(value => value.trim()).filter(Boolean);
+        if (kind === "multi" && property.choices.length) return property.choices.filter(value => property.selectedChoices.includes(value));
+        if (isListProperty(property)) return text.split(/[,\r\n]+/).map(value => value.trim()).filter(Boolean);
         return text;
     }
 }

@@ -5,12 +5,12 @@ import { DEFAULT_SETTINGS } from "./types";
 // ─── Shared template syntax description ───────────────────────────────────────
 
 const TEMPLATE_SYNTAX = [
-    "Templates use LiquidJS syntax (liquidjs.com). Frontmatter fields are available as variables.",
+    "Templates use LiquidJS syntax (liquidjs.com). Properties are available as variables.",
     "",
-    "  {{ field }}                                      → insert field value",
-    "  {{ field | default: \"val\" }}                    → fallback when field is absent",
-    "  {% if field %}/{{ field }}{% endif %}            → prefix '/' when field has a value",
-    "  {% if field %}{{ field }}-{% endif %}            → suffix '-' when field has a value",
+    "  {{ property }}                                      → insert property value",
+    "  {{ property | default: \"val\" }}                    → fallback when property is absent",
+    "  {% if property %}/{{ property }}{% endif %}            → prefix '/' when property has a value",
+    "  {% if property %}{{ property }}-{% endif %}            → suffix '-' when property has a value",
     "  {% if flag %}archived/{% else %}live/{% endif %} → conditional branch",
     "",
     "Examples:",
@@ -58,7 +58,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             .setName("Note types path")
             .setDesc(
                 "Vault path to a folder of note type definition notes. " +
-                "Each note's filename becomes a note type name and its frontmatter fields " +
+                "Each note's filename becomes a note type name and its properties " +
                 "define the schema for notes of that type. " +
                 "Leave empty to read from the selected schema integration."
             )
@@ -89,44 +89,44 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                     })
             );
 
-        // ── Field Names ───────────────────────────────────────────────────────
-        new Setting(containerEl).setName("Field names").setHeading();
+        // ── Property Names ───────────────────────────────────────────────────────
+        new Setting(containerEl).setName("Property names").setHeading();
 
-        const resolvedNoteTypeField = this.plugin.noteTypeService.getNoteTypeFieldName();
-        const noteTypeFieldDesc = this.plugin.settings.fields.noteType
-            ? "Frontmatter field that identifies the note type. " +
+        const resolvedNoteTypeProperty = this.plugin.noteTypeService.getNoteTypePropertyName();
+        const noteTypePropertyDesc = this.plugin.settings.propertyNames.noteType
+            ? "Property that identifies the note type. " +
               "Used by navigation, reshelving, and opening notes by note type."
-            : "Frontmatter field that identifies the note type. " +
-              `Resolved as "${resolvedNoteTypeField}" using the selected schema source. ` +
+            : "Property that identifies the note type. " +
+              `Resolved as "${resolvedNoteTypeProperty}" using the selected schema source. ` +
               "Set manually to override.";
 
         new Setting(containerEl)
-            .setName("Note type field")
-            .setDesc(noteTypeFieldDesc)
+            .setName("Note type property")
+            .setDesc(noteTypePropertyDesc)
             .addText((text) =>
                 text
-                    .setPlaceholder(resolvedNoteTypeField)
-                    .setValue(this.plugin.settings.fields.noteType)
+                    .setPlaceholder(resolvedNoteTypeProperty)
+                    .setValue(this.plugin.settings.propertyNames.noteType)
                     .onChange(async (value) => {
-                        this.plugin.settings.fields.noteType = value.trim();
+                        this.plugin.settings.propertyNames.noteType = value.trim();
                         await this.plugin.saveSettings();
                         this.display();
                     })
             );
 
         new Setting(containerEl)
-            .setName("Title field")
+            .setName("Title property")
             .setDesc(
-                "Frontmatter field used as the human-readable title of a note. " +
+                "Property used as the human-readable title of a note. " +
                 "Referenced as {{ title }} in path and filename templates (LiquidJS syntax)."
             )
             .addText((text) =>
                 text
-                    .setPlaceholder(DEFAULT_SETTINGS.fields.title)
-                    .setValue(this.plugin.settings.fields.title)
+                    .setPlaceholder(DEFAULT_SETTINGS.propertyNames.title)
+                    .setValue(this.plugin.settings.propertyNames.title)
                     .onChange(async (value) => {
-                        this.plugin.settings.fields.title =
-                            value || DEFAULT_SETTINGS.fields.title;
+                        this.plugin.settings.propertyNames.title =
+                            value || DEFAULT_SETTINGS.propertyNames.title;
                         await this.plugin.saveSettings();
                     })
             );
@@ -150,19 +150,19 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             );
 
         new Setting(containerEl)
-            .setName("Default field sort")
+            .setName("Default property sort")
             .setDesc(
-                "Sort order applied by 'Sort frontmatter' when no explicit order is requested. " +
-                "'Schema order' follows the field sequence defined in the note type definition; " +
+                "Sort order applied by 'Note properties: Sort' when no explicit order is requested. " +
+                "'Schema order' follows the property sequence defined in the note type definition; " +
                 "'Alphabetical' sorts A–Z regardless of schema."
             )
             .addDropdown((dropdown) =>
                 dropdown
                     .addOption("schema", "Schema order")
                     .addOption("alphabetical", "Alphabetical")
-                    .setValue(this.plugin.settings.defaultFieldSort)
+                    .setValue(this.plugin.settings.defaultPropertySort)
                     .onChange(async (value) => {
-                        this.plugin.settings.defaultFieldSort = value as "schema" | "alphabetical";
+                        this.plugin.settings.defaultPropertySort = value as "schema" | "alphabetical";
                         await this.plugin.saveSettings();
                     })
             );
@@ -188,7 +188,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
         new Setting(containerEl)
             .setName("Maximum title length")
             .setDesc(
-                "Maximum number of characters taken from the title field when constructing filenames. " +
+                "Maximum number of characters taken from the title property when constructing filenames. " +
                 "Longer titles are truncated at this limit before sanitisation."
             )
             .addText((text) =>
@@ -207,7 +207,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
         new Setting(containerEl)
             .setName("Date format")
             .setDesc(
-                "Moment.js format string used when writing date fields into new notes. " +
+                "Moment.js format string used when writing date properties into new notes. " +
                 "Example: 'YYYY-MM-DDTHH:mm' produces '2024-03-15T09:30'."
             )
             .addText((text) =>
@@ -222,12 +222,12 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             );
 
         new Setting(containerEl)
-            .setName("Date prefix source fields")
+            .setName("Date prefix source properties")
             .setDesc(
-                "Frontmatter fields to check (in order) when determining the date used in a filename prefix during reshelving. " +
-                "The first field that contains a valid date wins. " +
+                "Properties to check (in order) when determining the date used in a filename prefix during reshelving. " +
+                "The first property that contains a valid date wins. " +
                 "Falls back to the file's creation time if none are found. " +
-                "One field name per line."
+                "One property name per line."
             )
             .addTextArea((text) =>
                 text
@@ -292,10 +292,10 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             );
 
         new Setting(containerEl)
-            .setName("Remap field names to display names")
+            .setName("Remap property names to display names")
             .setDesc(
                 "Default for the per-catalog checkbox. " +
-                "When on, newly created catalogs register sentence-case display names for all schema fields " +
+                "When on, newly created catalogs register sentence-case display names for all schema properties " +
                 "(e.g. \"workflow-effort\" → \"Workflow effort\"). " +
                 "Can be overridden each time in the catalog creation dialog."
             )
@@ -312,14 +312,14 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             .setName("Include \"date created\" column (file.ctime)")
             .setDesc(
                 "Append a creation-date column to generated catalogs by default. " +
-                "The text field sets the default display name for the column header."
+                "The text input sets the default display name for the column header."
             )
             .addToggle((toggle) =>
                 toggle
-                    .setValue(this.plugin.settings.catalogCtimeField.enabled)
+                    .setValue(this.plugin.settings.catalogCtimeProperty.enabled)
                     .onChange(async (value) => {
-                        this.plugin.settings.catalogCtimeField = {
-                            ...this.plugin.settings.catalogCtimeField,
+                        this.plugin.settings.catalogCtimeProperty = {
+                            ...this.plugin.settings.catalogCtimeProperty,
                             enabled: value,
                         };
                         await this.plugin.saveSettings();
@@ -327,12 +327,12 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             )
             .addText((text) =>
                 text
-                    .setPlaceholder(DEFAULT_SETTINGS.catalogCtimeField.displayName)
-                    .setValue(this.plugin.settings.catalogCtimeField.displayName)
+                    .setPlaceholder(DEFAULT_SETTINGS.catalogCtimeProperty.displayName)
+                    .setValue(this.plugin.settings.catalogCtimeProperty.displayName)
                     .onChange(async (value) => {
-                        this.plugin.settings.catalogCtimeField = {
-                            ...this.plugin.settings.catalogCtimeField,
-                            displayName: value || DEFAULT_SETTINGS.catalogCtimeField.displayName,
+                        this.plugin.settings.catalogCtimeProperty = {
+                            ...this.plugin.settings.catalogCtimeProperty,
+                            displayName: value || DEFAULT_SETTINGS.catalogCtimeProperty.displayName,
                         };
                         await this.plugin.saveSettings();
                     })
@@ -342,14 +342,14 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             .setName("Include \"date modified\" column (file.mtime)")
             .setDesc(
                 "Append a last-modified column to generated catalogs by default. " +
-                "The text field sets the default display name for the column header."
+                "The text input sets the default display name for the column header."
             )
             .addToggle((toggle) =>
                 toggle
-                    .setValue(this.plugin.settings.catalogMtimeField.enabled)
+                    .setValue(this.plugin.settings.catalogMtimeProperty.enabled)
                     .onChange(async (value) => {
-                        this.plugin.settings.catalogMtimeField = {
-                            ...this.plugin.settings.catalogMtimeField,
+                        this.plugin.settings.catalogMtimeProperty = {
+                            ...this.plugin.settings.catalogMtimeProperty,
                             enabled: value,
                         };
                         await this.plugin.saveSettings();
@@ -357,12 +357,12 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             )
             .addText((text) =>
                 text
-                    .setPlaceholder(DEFAULT_SETTINGS.catalogMtimeField.displayName)
-                    .setValue(this.plugin.settings.catalogMtimeField.displayName)
+                    .setPlaceholder(DEFAULT_SETTINGS.catalogMtimeProperty.displayName)
+                    .setValue(this.plugin.settings.catalogMtimeProperty.displayName)
                     .onChange(async (value) => {
-                        this.plugin.settings.catalogMtimeField = {
-                            ...this.plugin.settings.catalogMtimeField,
-                            displayName: value || DEFAULT_SETTINGS.catalogMtimeField.displayName,
+                        this.plugin.settings.catalogMtimeProperty = {
+                            ...this.plugin.settings.catalogMtimeProperty,
+                            displayName: value || DEFAULT_SETTINGS.catalogMtimeProperty.displayName,
                         };
                         await this.plugin.saveSettings();
                     })
@@ -374,7 +374,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
         const pathDesc = containerEl.createEl("p", { cls: "setting-item-description" });
         pathDesc.createEl("span", {
             text: "Map the note type value to a destination folder. " +
-                  "The pattern is a regex matched against the note type field value; " +
+                  "The pattern is a regex matched against the note type property value; " +
                   "the first matching rule wins. " +
                   "Regex capture groups are available as $1, $2, … in the template.",
         });
@@ -396,7 +396,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             text: "Map the note type value to a filename template. " +
                   "The first matching pattern wins. " +
                   "{{ date }} expands to the YYYYMMDDTHHmm date prefix. " +
-                  "Any frontmatter field is available as a LiquidJS variable.",
+                  "Any property is available as a LiquidJS variable.",
         });
         filenameDesc.createEl("br");
         filenameDesc.createEl("br");
@@ -581,7 +581,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
         });
     }
 
-    // ── Thin wrappers kept for backward-compat (called from display()) ────────
+    // ── Path and filename mapping editors ──────────────────────────────────
 
     private renderPathMappings(container: HTMLElement): void {
         this.renderMappingList(

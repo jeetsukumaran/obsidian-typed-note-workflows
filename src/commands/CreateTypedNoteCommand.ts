@@ -1,24 +1,24 @@
-import { App, Notice } from "obsidian";
+import { App, Notice, TFile } from "obsidian";
 import { TypedNoteWorkflowsSettings } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
 import { TypedNoteCreationService } from "../services/TypedNoteCreationService";
 import { StringSuggesterModal } from "../modals/SuggesterModal";
-import { TypedNoteFieldsModal } from "../modals/TypedNoteFieldsModal";
+import { TypedNotePropertiesModal } from "../modals/TypedNotePropertiesModal";
 import { getSelection, openFile } from "../utils/helpers";
 
 /** Select a schema, fill its typed draft, then create and open the typed note. */
-export async function createNewTypedNote(app: App, settings: TypedNoteWorkflowsSettings, noteTypeService: NoteTypeService): Promise<void> {
+export async function createNewTypedNote(app: App, settings: TypedNoteWorkflowsSettings, noteTypeService: NoteTypeService, sourceFile?: TFile): Promise<void> {
     try {
-        const body = getSelection(app);
+        const body = !sourceFile || sourceFile === app.workspace.getActiveFile() ? getSelection(app) : "";
         const noteTypeNames = noteTypeService.getAvailableNoteTypeNames();
         if (!noteTypeNames) return;
         const selectedNoteType = await new StringSuggesterModal(app, noteTypeNames, "Create typed note — choose note type").openAndGetValue();
         if (!selectedNoteType) return;
-        const schema = await noteTypeService.getNoteTypeFieldInfo(selectedNoteType);
+        const schema = await noteTypeService.getNoteTypePropertyInfo(selectedNoteType);
         if (!schema) throw new Error(`Schema unavailable: ${selectedNoteType}`);
         const draft = new TypedNoteCreationService(app, settings, noteTypeService, selectedNoteType, schema, body);
         await draft.initialize();
-        const file = await new TypedNoteFieldsModal(app, draft).openAndSave();
+        const file = await new TypedNotePropertiesModal(app, draft).openAndSave();
         if (!file) return;
         new Notice(`Created: ${file.path}`);
         await openFile(app, file);

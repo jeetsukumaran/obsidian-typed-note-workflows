@@ -64,8 +64,8 @@ for (const autoRename of [true, false]) {
         const renameName = "Rename files when reshelving";
         assert.equal(control(modal, renameName).value, true);
         assert.equal(row(modal, renameName).disabled, true);
-        control(modal, "Add missing schema fields").change(false);
-        control(modal, "Purge fields outside schema").change("never");
+        control(modal, "Add missing schema properties").change(false);
+        control(modal, "Purge properties outside schema").change("never");
         control(modal, "Directory").change("inbox");
         control(modal, "Reshelve files").change(true);
         assert.equal(row(modal, renameName).disabled, false);
@@ -91,8 +91,8 @@ for (const autoRename of [true, false]) {
         assert.equal(row(modal, renameName).disabled, false);
         control(modal, renameName).change(autoRename);
         control(modal, "Note type").change("project");
-        control(modal, "Clean frontmatter").change(false);
-        control(modal, "Sort frontmatter").change(false);
+        control(modal, "Clean properties").change(false);
+        control(modal, "Sort properties").change(false);
         click(modal, "Preview →");
         await completion;
         assert.equal(env.frontmatter.fileClass, "project");
@@ -106,7 +106,7 @@ for (const path of ["inbox/old.md", "inbox/nested/old.qmd", "old.md"]) {
     test(`standalone rename applies filename rules while keeping the folder and extension: ${path}`, async () => {
         const original = { ...metadata, heading: "Changed: title", author: "Author" };
         const env = await assignmentHost({ frontmatter: original, cachedFrontmatter: { title: "Stale" }, path, settings: {
-            fields: { title: "heading" }, filenameMappings: [["^project$", "{{ author }}--{{ title }}"]],
+            propertyNames: { title: "heading" }, filenameMappings: [["^project$", "{{ author }}--{{ title }}"]],
             pathMappings: [["[", "invalid folder rule"]],
         } });
         await rename(env);

@@ -7,7 +7,7 @@ import { build } from "esbuild";
 const require = createRequire(import.meta.url);
 const bundleSource = (await build({
     stdin: {
-        contents: 'export { default } from "./src/main"; export { BulkAssignNoteTypeModal } from "./src/modals/BulkAssignNoteTypeModal"; export { BulkAssignPreviewModal } from "./src/modals/BulkAssignPreviewModal"; export { StringSuggesterModal } from "./src/modals/SuggesterModal"; export { ConfirmModal } from "./src/modals/ConfirmModal"; export { InputModal } from "./src/modals/InputModal"; export { ReshelveModal } from "./src/modals/ReshelveModal"; export { BulkRenameFilesModal } from "./src/modals/BulkRenameFilesModal"; export { VaultCurationModal } from "./src/modals/VaultCurationModal"; export { TypedNoteFieldsModal } from "./src/modals/TypedNoteFieldsModal";',
+        contents: 'export { default } from "./src/main"; export { BulkAssignNoteTypeModal } from "./src/modals/BulkAssignNoteTypeModal"; export { BulkAssignPreviewModal } from "./src/modals/BulkAssignPreviewModal"; export { StringSuggesterModal } from "./src/modals/SuggesterModal"; export { ConfirmModal } from "./src/modals/ConfirmModal"; export { InputModal } from "./src/modals/InputModal"; export { ReshelveModal } from "./src/modals/ReshelveModal"; export { BulkRenameFilesModal } from "./src/modals/BulkRenameFilesModal"; export { VaultCurationModal } from "./src/modals/VaultCurationModal"; export { TypedNotePropertiesModal } from "./src/modals/TypedNotePropertiesModal";',
         resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
     },
     bundle: true, packages: "external", platform: "node", format: "cjs", write: false,
@@ -232,8 +232,8 @@ export async function assignmentHost({
     );
     let plugin = new module.exports.default();
     await plugin.onload();
-    const openEditor = module.exports.TypedNoteFieldsModal.prototype.openAndSave;
-    module.exports.TypedNoteFieldsModal.prototype.openAndSave = function () {
+    const openEditor = module.exports.TypedNotePropertiesModal.prototype.openAndSave;
+    module.exports.TypedNotePropertiesModal.prototype.openAndSave = function () {
         // Policy/relocation tests submit the unchanged draft; editor tests exercise the actual UI.
         return !interactiveAssignment && this.options.submitLabel === "Assign note type" ? this.draft.save() : openEditor.call(this);
     };
@@ -263,6 +263,6 @@ export async function assignmentHost({
             modal.contentEl.rows.flatMap(row => row.controls).find(control => control.text === "Reshelve").click();
             return completion;
         },
-        async assign() { const dialog = this.open(); dialog.click("Review fields"); await dialog.completion; },
+        async assign() { const dialog = this.open(); dialog.click("Review properties"); await dialog.completion; },
     };
 }

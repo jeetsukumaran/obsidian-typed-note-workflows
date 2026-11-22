@@ -3,7 +3,7 @@ import { TypedNoteWorkflowsSettings } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
 import { SuggesterModal, StringSuggesterModal } from "../modals";
 import {
-    getActiveFileWithMeta,
+    getActiveFileWithProperties,
     openFile,
 } from "../utils/helpers";
 
@@ -17,11 +17,11 @@ export async function navigate(
     noteTypeService: NoteTypeService,
     direction: 1 | -1
 ): Promise<void> {
-    const result = getActiveFileWithMeta(app);
+    const result = getActiveFileWithProperties(app);
     if (!result) return;
 
-    const { file, frontmatter } = result;
-    const noteTypeValue = noteTypeService.getPrimaryNoteType(file, frontmatter);
+    const { file, properties } = result;
+    const noteTypeValue = noteTypeService.getPrimaryNoteType(file, properties);
     if (!noteTypeValue) { new Notice("No note type applies to this note"); return; }
 
     const matches = noteTypeService.getTypedNotesOfType(noteTypeValue)
@@ -82,7 +82,7 @@ export async function openTypedNote(
     const noteTypeNames = noteTypeService.getAvailableNoteTypeNames();
     if (!noteTypeNames) return;
 
-    const noteTypeField = noteTypeService.getNoteTypeFieldName();
+    const noteTypeProperty = noteTypeService.getNoteTypePropertyName();
 
     // Select note type
     const noteTypeSuggester = new StringSuggesterModal(
@@ -98,7 +98,7 @@ export async function openTypedNote(
         .sort((a, b) => settings.typedNoteSortDirection === "desc" ? b.path.localeCompare(a.path) : a.path.localeCompare(b.path));
 
     if (!matchingFiles.length) {
-        new Notice(`No notes with ${noteTypeField}: "${selectedNoteType}"`);
+        new Notice(`No notes with ${noteTypeProperty}: "${selectedNoteType}"`);
         return;
     }
 
