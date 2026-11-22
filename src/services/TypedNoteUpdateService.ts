@@ -59,11 +59,11 @@ export class TypedNoteUpdateService {
 
     /** The interactive editor supplies values; relocation and metadata policy stay here. */
     planAssignment(file: TFile, options: NoteTypeAssignmentOptions, original: Record<string, unknown>,
-        edits: (destination: string) => Record<string, unknown>): Promise<PlannedTypedNoteUpdate> {
+        edits: (destination: string) => Record<string, unknown>, deletedFields: ReadonlySet<string> = new Set()): Promise<PlannedTypedNoteUpdate> {
         return this.plan(file, original, {
             autoRename: options.updateFileLocation && options.autoRename,
             autoReshelve: options.updateFileLocation && options.autoReshelve,
-        }, destination => this.metadata.prepareNoteTypeAssignment(file, options, destination, original, undefined, edits(destination)));
+        }, destination => this.metadata.prepareNoteTypeAssignment(file, options, destination, original, undefined, edits(destination), deletedFields));
     }
 
     /** Return null on title cancellation, before modifying the note or creating folders. */

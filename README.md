@@ -445,6 +445,17 @@ the note's current contents. Only absent fields get defaults, including the
 current date/time for new date/time fields. When **Add missing fields** is off,
 new fields are displayed but are saved only if you edit them.
 
+Retained legacy fields outside the applicable schema offer **Delete field**.
+This removes the entire property on save, even when the removal policy is
+**Never: preserve all fields**. A deleted field stays visible with **Undo deletion**,
+which restores its draft value. The removal summary includes these selections;
+cancelling the editor discards them. Clearing a value is separate and follows
+the selected empty-field removal policy.
+
+Schema-defined fields, protected schema-binding fields, and a title needed for
+renaming cannot be explicitly deleted. If a changed destination makes a pending
+deletion part of the applicable schema, undo that deletion before saving.
+
 Untouched values retain their original types and contents, including nulls,
 blanks, `false`, zero, lists, and nested data. Values incompatible with the new
 schema and unresolved links are shown in a JSON editor so they remain visible
@@ -469,8 +480,8 @@ filename collisions keep the editor open with your entries intact.
 The note type field is always set to the selected note type. Adding missing fields leaves
 existing values intact, including empty values. Inherited fields and fields from
 remaining contextual classes count as part of the schema. "Even if not empty"
-deletes fields outside that schema even when they contain values. "Never: preserve all fields" retains all existing
-fields while updating the note type field. Schema or alphabetical sorting reorders
+deletes fields outside that schema even when they contain values. "Never: preserve all fields" retains existing
+fields except those explicitly selected for deletion, while updating the note type field. Schema or alphabetical sorting reorders
 the complete frontmatter; unsorted insertion arranges only new fields in schema
 order at the selected end.
 

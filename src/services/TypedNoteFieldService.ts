@@ -20,6 +20,10 @@ export interface TypedNoteField {
     selectedChoices: string[];
     hint: string;
     dirty: boolean;
+    /** The draft permits explicit deletion of this existing legacy property. */
+    canDelete?: boolean;
+    /** Pending deletion, kept separate from clearing or editing the value. */
+    deleted?: boolean;
     raw?: boolean;
     initial?: { value: unknown };
     container?: Record<string, unknown>;

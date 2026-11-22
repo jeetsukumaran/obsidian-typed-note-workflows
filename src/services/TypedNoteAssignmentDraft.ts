@@ -44,10 +44,14 @@ export class TypedNoteAssignmentDraft {
 
     private requiresTitle(): boolean { return this.options.updateFileLocation && this.options.autoRename; }
 
+    private deletedFields(): Set<string> {
+        return new Set([...this.cachedFields.values()].filter(field => field.deleted).map(field => field.definition.name));
+    }
+
     private editedValues(destination: string, validate: boolean): Record<string, unknown> {
         // Keep explicit edits even if a removal policy hides their fields in a later preview.
-        const fields = [...this.cachedFields.values()].filter(field => fieldChanged(field) ||
-            (!field.initial && this.options.addMissingFields && this.fields.includes(field)));
+        const fields = [...this.cachedFields.values()].filter(field => !field.deleted && (fieldChanged(field) ||
+            (!field.initial && this.options.addMissingFields && this.fields.includes(field))));
         const values = this.fieldService.values(fields, destination, validate);
         const editedTitle = values[this.settings.fields.title];
         if (typeof editedTitle === "string") values[this.settings.fields.title] = editedTitle.trim();
@@ -69,16 +73,23 @@ export class TypedNoteAssignmentDraft {
         for (const name of Object.keys(plan.frontmatter)) {
             if (name !== noteTypeField && !definitions.some(field => field.name === name)) definitions.push(inferredField(name, plan.frontmatter[name]));
         }
+        // Keep pending deletions visible so the user can undo them before saving.
+        for (const field of this.cachedFields.values()) {
+            if (field.deleted && !definitions.some(definition => definition.name === field.definition.name)) definitions.push(field.definition);
+        }
         if (this.requiresTitle() && !definitions.some(field => field.name === this.settings.fields.title)) {
             definitions.unshift({ name: this.settings.fields.title, type: "Input" });
         }
         const next: TypedNoteField[] = [];
+        let deletionOptionsChanged = false;
         for (const definition of definitions) {
             const childPath = definition.id ? `${definition.path ? definition.path + "____" : ""}${definition.id}` : undefined;
             const signature = JSON.stringify([definition, childPath ? schema.nestedFields.filter(child =>
                 child.path === childPath || child.path?.startsWith(childPath + "____")) : []]);
             let field = this.cachedFields.get(definition.name);
-            if (!field || this.fieldSignatures.get(definition.name) !== signature) {
+            // Preserve a deleted field's draft value for undo. If the destination
+            // changes its schema, adapt the editor only after deletion is undone.
+            if (!field || (!field.deleted && this.fieldSignatures.get(definition.name) !== signature)) {
                 const dirty = field ? fieldChanged(field) : false;
                 const values = field && dirty ? { ...this.original, ...this.fieldService.values([field], plan.path.fullPath, false) } : this.original;
                 [field] = await this.fieldService.makeFields([definition], values);
@@ -87,9 +98,13 @@ export class TypedNoteAssignmentDraft {
                 this.cachedFields.set(definition.name, field);
                 this.fieldSignatures.set(definition.name, signature);
             }
+            const canDelete = Object.prototype.hasOwnProperty.call(this.original, definition.name) &&
+                this.metadata.canDeleteAssignmentField(definition.name, resolution, this.options);
+            if (field.canDelete !== canDelete) deletionOptionsChanged = true;
+            field.canDelete = canDelete;
             next.push(field);
         }
-        if (next.length !== this.fields.length || next.some((field, index) => field !== this.fields[index])) this.fields = next;
+        if (deletionOptionsChanged || next.length !== this.fields.length || next.some((field, index) => field !== this.fields[index])) this.fields = next;
         const removed = Object.keys(this.original).filter(key => !Object.prototype.hasOwnProperty.call(plan.frontmatter, key));
         this.summary = removed.length ? `Fields to remove: ${removed.join(", ")}.` : "No existing fields will be removed.";
     }
@@ -103,7 +118,7 @@ export class TypedNoteAssignmentDraft {
     private async prepare(validate: boolean): Promise<PlannedTypedNoteUpdate> {
         this.assertSnapshot();
         const plan = await this.updates.planAssignment(this.file, this.options, this.original,
-            destination => this.editedValues(destination, validate));
+            destination => this.editedValues(destination, validate), this.deletedFields());
         return { ...plan, sourcePath: this.sourcePath, schemaSignature: this.signature };
     }
 
@@ -122,6 +137,10 @@ export class TypedNoteAssignmentDraft {
         const plan = await this.prepare(true);
         const fields = this.fields;
         await this.syncFields(plan);
+        const retainedDeletions = [...this.deletedFields()].filter(name => Object.prototype.hasOwnProperty.call(plan.frontmatter, name));
+        if (retainedDeletions.length) {
+            throw new Error(`Cannot delete fields required by the applicable schema or protected by the assignment: ${retainedDeletions.join(", ")}. Undo their deletion before saving.`);
+        }
         if (fields !== this.fields) throw new Error("The destination has additional fields. Review the updated form before assigning the note type.");
         return this.updates.apply(this.file, plan);
     }

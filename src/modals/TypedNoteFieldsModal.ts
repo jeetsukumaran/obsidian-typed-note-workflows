@@ -43,8 +43,7 @@ export class TypedNoteFieldsModal<Result> extends Modal {
         this.contentEl.createEl("p", { text: `Note type: ${this.draft.noteTypeName}`, cls: "tnw-create-note-type" });
         this.formEl = this.contentEl.createEl("fieldset", { cls: "tnw-create-form" });
         this.fieldsEl = this.formEl.createDiv();
-        this.renderedFields = this.draft.fields;
-        this.renderFields(this.fieldsEl, this.draft.fields);
+        this.renderDraftFields();
         if (this.options.locationOverrides) this.renderLocation();
         else this.previewEl = this.formEl.createEl("p", { cls: "tnw-create-path", attr: { "aria-live": "polite" } });
         this.summaryEl = this.formEl.createEl("p", { cls: "setting-item-description", attr: { "aria-live": "polite" } });
@@ -58,6 +57,12 @@ export class TypedNoteFieldsModal<Result> extends Modal {
         this.contentEl.querySelector<HTMLTextAreaElement>("textarea")?.focus();
     }
 
+    private renderDraftFields(): void {
+        this.renderedFields = this.draft.fields;
+        this.fieldsEl.empty();
+        this.renderFields(this.fieldsEl, this.draft.fields);
+    }
+
     private renderFields(parent: HTMLElement, fields: TypedNoteField[]): void {
         for (const field of fields) {
             const { definition, kind } = field;
@@ -66,6 +71,16 @@ export class TypedNoteFieldsModal<Result> extends Modal {
             const row = new Setting(section).setName(definition.name);
             if (field.hint.trim()) row.setDesc(field.hint);
             const changed = (): void => { field.dirty = true; this.refreshPreview(); };
+            const toggleDeletion = (): void => {
+                field.deleted = !field.deleted;
+                this.renderDraftFields();
+                this.refreshPreview();
+            };
+            if (field.deleted) {
+                row.setDesc(field.canDelete ? "Will be deleted when you save." : "This field is now required by the applicable schema or protected. Undo its deletion to save.");
+                row.addButton(button => button.setButtonText("Undo deletion").onClick(toggleDeletion));
+                continue;
+            }
             if (field.raw) {
                 row.settingEl.addClass("tnw-create-text-field");
                 row.setDesc("Existing value does not match the new field type. Edit as JSON, or switch to the schema input.");
@@ -80,7 +95,7 @@ export class TypedNoteFieldsModal<Result> extends Modal {
                         const [replacement] = await this.draft.fieldService.makeFields([definition]);
                         if (this.closed) return;
                         Object.assign(field, replacement, { dirty: true, raw: false, initial: undefined });
-                        this.fieldsEl.empty(); this.renderFields(this.fieldsEl, this.draft.fields); changed();
+                        this.renderDraftFields(); changed();
                     } finally { this.pendingEditors--; button.setDisabled(false); }
                 }));
             } else if (kind === "object" && field.children.length) {
@@ -153,6 +168,7 @@ export class TypedNoteFieldsModal<Result> extends Modal {
                     text.setValue(field.text).setDisabled(computed).onChange(value => { field.text = value; changed(); });
                 });
             }
+            if (field.canDelete) row.addButton(button => button.setButtonText("Delete field").onClick(toggleDeletion));
         }
     }
 
@@ -195,8 +211,7 @@ export class TypedNoteFieldsModal<Result> extends Modal {
             if (this.draft.filenameOverride === undefined) this.filenameInput?.setValue(`${path.basename}.md`);
             this.summaryEl.setText(this.draft.summary ?? "");
             if (this.renderedFields !== this.draft.fields) {
-                this.renderedFields = this.draft.fields;
-                this.fieldsEl.empty(); this.renderFields(this.fieldsEl, this.draft.fields);
+                this.renderDraftFields();
             }
         }).catch((error: unknown) => {
             if (generation === this.previewGeneration) this.previewEl.setText(error instanceof Error ? error.message : String(error));

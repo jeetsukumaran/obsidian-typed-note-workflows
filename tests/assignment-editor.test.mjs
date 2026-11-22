@@ -9,6 +9,7 @@ const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
 const allRows = element => [...element.rows, ...element.children.flatMap(allRows)];
 const control = (modal, name, index = 0) => allRows(modal.contentEl).find(row => row.name === name)?.controls[index];
 const click = (modal, text) => allRows(modal.contentEl).flatMap(row => row.controls).find(control => control.text === text).click();
+const fieldButton = (modal, name, text) => allRows(modal.contentEl).find(row => row.name === name)?.controls.find(control => control.text === text);
 async function until(check) {
     for (let attempt = 0; attempt < 1000; attempt++) {
         if (check()) return;
@@ -215,4 +216,122 @@ test("clearing a retained extra field obeys empty-field removal across later pre
     await save(modal); await completion;
     assert.equal(Object.hasOwn(env.frontmatter, "extra"), false);
     assert.equal(env.frontmatter.title, "Another edit");
+});
+
+test("explicit deletion removes legacy properties of every value type even when the policy preserves fields", async () => {
+    const legacy = { text: "Old value", list: ["one", "two"], object: { nested: "value" }, number: 0, flag: false, blank: "", nullable: null };
+    const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", keep: "Retain", ...legacy } });
+    for (const name of Object.keys(legacy)) {
+        const button = fieldButton(modal, name, "Delete field");
+        assert.ok(button, `Legacy field ${name} needs a delete action`);
+        button.click();
+        assert.ok(fieldButton(modal, name, "Undo deletion"));
+    }
+    await until(() => Object.keys(legacy).every(name => modal.summaryEl.text.includes(name)));
+    assert.equal(env.writes.length, 0, "Deleting in the editor only changes the draft");
+    control(modal, "title").change("Updated title");
+    await save(modal); await completion;
+    for (const name of Object.keys(legacy)) assert.equal(Object.hasOwn(env.frontmatter, name), false, name);
+    assert.equal(env.frontmatter.title, "Updated title");
+    assert.equal(env.frontmatter.keep, "Retain");
+    assert.equal(env.frontmatter.fileClass, "project");
+    assert.equal(env.writes.length, 1);
+    assert.match(env.notices.at(-1), /removed 7/);
+});
+
+test("clearing a value retains the property while deleting removes it", async () => {
+    const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", clearMe: "Old", deleteMe: "Old", related: ["[[refs/one]]"] },
+        extraFiles: { "refs/one.md": "" }, schemas: { old: { fields: [] }, project: { fields: [field("title"), field("related", "MultiFile")] } },
+    });
+    control(modal, "clearMe").change("");
+    fieldButton(modal, "related", "Clear").click();
+    fieldButton(modal, "deleteMe", "Delete field").click();
+    await save(modal); await completion;
+    assert.equal(env.frontmatter.clearMe, "");
+    assert.deepEqual(env.frontmatter.related, []);
+    assert.equal(Object.hasOwn(env.frontmatter, "deleteMe"), false);
+});
+
+test("undo deletion restores the field's draft value and removes it from the removal summary", async () => {
+    const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", legacy: "Original" } });
+    control(modal, "legacy").change("Edited before deletion");
+    fieldButton(modal, "legacy", "Delete field").click();
+    await until(() => modal.summaryEl.text.includes("legacy"));
+    fieldButton(modal, "legacy", "Undo deletion").click();
+    assert.equal(control(modal, "legacy").value, "Edited before deletion");
+    await until(() => modal.summaryEl.text === "No existing fields will be removed.");
+    await save(modal); await completion;
+    assert.equal(env.frontmatter.legacy, "Edited before deletion");
+    assert.match(env.notices.at(-1), /removed 0/);
+});
+
+test("a deleted legacy JSON field is not validated or restored during a later preview", async () => {
+    const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", legacy: { old: "value" } } });
+    control(modal, "legacy").change("invalid JSON");
+    await until(() => modal.previewEl.text.includes("valid JSON"));
+    fieldButton(modal, "legacy", "Delete field").click();
+    control(modal, "title").change("New title");
+    await save(modal); await completion;
+    assert.equal(Object.hasOwn(env.frontmatter, "legacy"), false);
+    assert.equal(env.frontmatter.title, "New title");
+});
+
+for (const action of ["cancel", "close"]) test(`${action} discards pending field deletions`, async () => {
+    const original = { fileClass: "old", title: "Title", legacy: ["Keep"] };
+    const { env, modal, completion } = await open({ frontmatter: original });
+    fieldButton(modal, "legacy", "Delete field").click();
+    if (action === "cancel") click(modal, "Cancel"); else modal.close();
+    await completion;
+    assert.deepEqual(env.frontmatter, original);
+    assert.equal(env.writes.length, 0);
+    assert.equal(env.renames.length, 0);
+});
+
+test("schema fields, binding tags, and the title needed for renaming cannot be deleted", async () => {
+    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeFields: "never" },
+        frontmatter: { fileClass: "old", title: "Title", tags: ["topic"], inherited: "", contextual: "", legacy: "Old" },
+        schemas: { old: { fields: [] }, parent: { fields: [field("inherited")] }, project: { extends: "parent", fields: [field("own")] },
+            tagged: { tagNames: ["topic"], fields: [field("contextual")] } },
+    });
+    for (const name of ["title", "fileClass", "tags", "inherited", "own", "contextual"]) {
+        assert.equal(fieldButton(modal, name, "Delete field"), undefined, name);
+    }
+    assert.ok(fieldButton(modal, "legacy", "Delete field"));
+    click(modal, "Cancel"); await completion;
+    assert.equal(env.writes.length, 0);
+});
+
+test("a deleted field required by a new destination must be restored before saving", async () => {
+    const { env, modal, completion } = await open({ options: { updateFileLocation: true, removeFields: "never" },
+        settings: { pathMappings: [[".*", "{{ section }}"]] },
+        frontmatter: { fileClass: "old", title: "Title", section: "inbox", legacy: "Keep at destination" },
+        schemas: { old: { fields: [] }, project: { fields: [field("title"), field("section")] },
+            destination: { filesPaths: ["destination"], fields: [field("legacy")] } },
+    });
+    control(modal, "legacy").change("Edited before deletion");
+    fieldButton(modal, "legacy", "Delete field").click();
+    await until(() => modal.summaryEl.text.includes("legacy"));
+    control(modal, "section").change("destination");
+    await until(() => modal.previewEl.text.includes("destination/"));
+    await save(modal);
+    assert.match(modal.errorEl.text, /Cannot delete.*legacy/);
+    assert.equal(env.writes.length, 0);
+    assert.equal(env.renames.length, 0);
+    fieldButton(modal, "legacy", "Undo deletion").click();
+    assert.equal(control(modal, "legacy").value, "Edited before deletion");
+    await save(modal); await completion;
+    assert.equal(env.frontmatter.legacy, "Edited before deletion");
+    assert.match(env.file.path, /^destination\//);
+});
+
+test("external edits still prevent saving pending field deletions", async () => {
+    const { env, modal, completion } = await open({ frontmatter: { fileClass: "old", title: "Title", legacy: "Old" } });
+    fieldButton(modal, "legacy", "Delete field").click();
+    env.changeFrontmatter({ ...env.frontmatter, legacy: "Written elsewhere" });
+    await save(modal);
+    assert.match(modal.errorEl.text, /note changed/);
+    assert.equal(env.frontmatter.legacy, "Written elsewhere");
+    assert.equal(env.writes.length, 0);
+    assert.ok(fieldButton(modal, "legacy", "Undo deletion"));
+    click(modal, "Cancel"); await completion;
 });

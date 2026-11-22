@@ -67,6 +67,13 @@ export class FrontmatterService {
         return parsed as Record<string, unknown>;
     }
 
+    /** Explicit deletions are limited to legacy properties outside the applicable schema. */
+    canDeleteAssignmentField(name: string, resolution: SchemaResolution, options: NoteTypeAssignmentOptions): boolean {
+        return resolution.schemaComplete && resolution.noteTypeInfo !== null &&
+            !resolution.noteTypeInfo.definedFields.has(name) && !resolution.protectedFields.has(name) &&
+            !(options.updateFileLocation && options.autoRename && name === this.settings.fields.title);
+    }
+
     /** Plan against the selected note type and the final location, retaining contextual classes. */
     async prepareNoteTypeAssignment(
         file: TFile,
@@ -74,7 +81,8 @@ export class FrontmatterService {
         destination = file.path,
         original?: Record<string, unknown>,
         suppliedTitle?: string,
-        edits: Record<string, unknown> = {}
+        edits: Record<string, unknown> = {},
+        deletedFields: ReadonlySet<string> = new Set()
     ): Promise<PreparedFrontmatterEdit> {
         original ??= await this.readFrontmatter(file);
         const schemaSignature = this.noteTypeService.schemaSignature(file);
@@ -91,7 +99,8 @@ export class FrontmatterService {
         if (suppliedTitle !== undefined || Object.prototype.hasOwnProperty.call(edits, titleField)) protectedFields.add(titleField);
         let removed = 0;
         const removeField = (key: string, value: unknown): boolean => !protectedFields.has(key) && !noteTypeInfo.definedFields.has(key) &&
-            (options.removeFields === "all" || (options.removeFields === "empty" && isEmptyValue(value)));
+            (options.removeFields === "all" || (options.removeFields === "empty" && isEmptyValue(value)) ||
+                (deletedFields.has(key) && this.canDeleteAssignmentField(key, resolution, options)));
         const retained = Object.entries(original).filter(([key, value]) => {
             const remove = removeField(key, Object.prototype.hasOwnProperty.call(edits, key) ? edits[key] : value);
             if (remove) removed++;
