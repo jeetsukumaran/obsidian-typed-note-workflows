@@ -1,0 +1,469 @@
+/* Typed Note Workflows plugin styles */
+
+/* Type rename dialog */
+.tnw-rename-note-type-status {
+    overflow-wrap: anywhere;
+}
+
+.tnw-rename-note-type-modal input {
+    max-width: 100%;
+}
+
+@media (max-width: 600px) {
+    .tnw-rename-note-type-modal .setting-item {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .tnw-rename-note-type-modal .setting-item-control {
+        flex-wrap: wrap;
+    }
+}
+
+/* Confirmation modal message formatting */
+.tnw-confirm-message {
+    white-space: pre-wrap;
+    margin-bottom: 1em;
+    padding: 0.5em;
+    background: var(--background-secondary);
+    border-radius: 4px;
+    font-family: var(--font-monospace);
+    font-size: 0.9em;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+/* ── Path and filename mapping lists ─────────────────────────────────────── */
+
+.path-mappings,
+.filename-mappings {
+    margin-top: 1em;
+}
+
+/* Each mapping row */
+.mapping-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: var(--background-secondary);
+    transition: background 80ms ease, border-color 80ms ease;
+    user-select: none;
+}
+
+/* Drag-over highlight */
+.mapping-row--drag-over {
+    border-color: var(--interactive-accent);
+    background: var(--background-modifier-hover);
+}
+
+/* Row being dragged */
+.mapping-row--dragging {
+    opacity: 0.45;
+}
+
+/* ── Drag handle ─────────────────────────────────────────────────────────── */
+
+.mapping-drag-handle {
+    cursor: grab;
+    color: var(--text-faint);
+    font-size: 1.1em;
+    line-height: 1;
+    padding: 0 2px;
+    flex-shrink: 0;
+}
+
+.mapping-drag-handle:hover {
+    color: var(--text-muted);
+}
+
+.mapping-drag-handle:active {
+    cursor: grabbing;
+}
+
+/* ── Up / Down reorder buttons ───────────────────────────────────────────── */
+
+.mapping-reorder-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.mapping-reorder-btn {
+    padding: 1px 5px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 3px;
+    background: var(--background-primary);
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.75em;
+    line-height: 1.2;
+}
+
+.mapping-reorder-btn:hover:not([disabled]) {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+.mapping-reorder-btn[disabled] {
+    opacity: 0.3;
+    cursor: default;
+}
+
+/* ── Pattern / template text inputs ─────────────────────────────────────── */
+
+.mapping-row input[type="text"] {
+    flex: 1;
+    padding: 5px 10px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    background: var(--background-primary);
+    color: var(--text-normal);
+    min-width: 0; /* prevent flex overflow */
+}
+
+/* ── Arrow separator ─────────────────────────────────────────────────────── */
+
+.mapping-arrow {
+    color: var(--text-faint);
+    flex-shrink: 0;
+    padding: 0 2px;
+}
+
+/* ── Remove button ───────────────────────────────────────────────────────── */
+
+.mapping-remove-btn {
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    background: var(--background-modifier-error);
+    color: var(--text-on-accent);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.mapping-remove-btn:hover {
+    background: var(--background-modifier-error-hover);
+}
+
+/* ── Add mapping button ──────────────────────────────────────────────────── */
+
+.mapping-add-btn {
+    margin-top: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    background: var(--background-primary);
+    color: var(--text-normal);
+    cursor: pointer;
+}
+
+.mapping-add-btn:hover {
+    background: var(--background-modifier-hover);
+}
+
+/* ── Clone note type Modal ─────────────────────────────────────────────── */
+
+.clone-note-type-modal .clone-source-label {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    margin-top: -0.5em;
+    margin-bottom: 1em;
+}
+
+.clone-note-type-modal .clone-field-hint {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    margin-bottom: 0.5em;
+}
+
+/* Error message below the name input */
+.clone-name-error {
+    color: var(--text-error);
+    font-size: 0.85em;
+    margin-top: -0.25em;
+    margin-bottom: 0.75em;
+    padding-left: 0.25em;
+}
+
+/* Scrollable field list */
+.clone-field-list {
+    max-height: 380px;
+    overflow-y: auto;
+    margin-bottom: 1em;
+    padding-right: 4px;
+}
+
+/* Each field row — extends the shared mapping-row style */
+.clone-field-row {
+    gap: 8px;
+}
+
+/* Checkbox */
+.clone-field-checkbox {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    accent-color: var(--interactive-accent);
+}
+
+/* Rename input — grows to fill available space */
+.clone-field-name-input {
+    flex: 1 1 0;
+    min-width: 80px;
+    background: var(--background-primary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 0.9em;
+    color: var(--text-normal);
+    transition: opacity 150ms ease;
+}
+
+.clone-field-name-input:focus {
+    outline: none;
+    border-color: var(--interactive-accent);
+}
+
+/* Field type badge */
+.clone-field-type-badge {
+    flex-shrink: 0;
+    font-size: 0.72em;
+    color: var(--text-faint);
+    background: var(--background-modifier-hover);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: var(--font-monospace);
+    white-space: nowrap;
+}
+
+/* Hidden utility */
+.clone-name-error.is-hidden,
+.tnw-hidden {
+    display: none;
+}
+
+/* Disabled state for unchecked field name inputs */
+.clone-field-name-input--disabled {
+    opacity: 0.4;
+}
+
+/* ── Copy Fields From Modal ──────────────────────────────────────────────── */
+
+/* Source → target header line */
+.copy-fields-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+    margin-top: -0.5em;
+    margin-bottom: 0.85em;
+    font-size: 0.9em;
+}
+
+.copy-fields-source-label {
+    color: var(--text-accent);
+    font-weight: 500;
+}
+
+.copy-fields-arrow {
+    color: var(--text-faint);
+}
+
+.copy-fields-target-label {
+    color: var(--text-accent);
+    font-weight: 500;
+}
+
+/* Legend paragraph */
+.copy-fields-legend {
+    color: var(--text-muted);
+    font-size: 0.83em;
+    margin-bottom: 0.6em;
+}
+
+/* "overwrite" badge — appears on rows for fields already in the target */
+.copy-fields-overwrite-badge {
+    flex-shrink: 0;
+    font-size: 0.72em;
+    color: var(--text-on-accent);
+    background: var(--color-orange);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: var(--font-monospace);
+    white-space: nowrap;
+}
+
+/* Inline variant used in the legend */
+.copy-fields-overwrite-badge--inline {
+    display: inline;
+    vertical-align: middle;
+}
+
+/* ── Bulk Assign Type Preview Modal ──────────────────────────────────────── */
+
+/* Summary line above the file list */
+.tnw-bulk-preview-summary {
+    color: var(--text-muted);
+    font-size: 0.9em;
+    margin-bottom: 0.5em;
+}
+
+/* Scrollable file list */
+.tnw-bulk-preview-list {
+    max-height: 380px;
+    overflow-y: auto;
+    margin-bottom: 1em;
+    padding-right: 4px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+}
+
+/* Each file row */
+.tnw-bulk-preview-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--background-modifier-border);
+    transition: background 60ms ease;
+}
+
+.tnw-bulk-preview-row:last-child {
+    border-bottom: none;
+}
+
+.tnw-bulk-preview-row:hover {
+    background: var(--background-modifier-hover);
+}
+
+/* Checkbox */
+.tnw-bulk-preview-checkbox {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+    accent-color: var(--interactive-accent);
+    margin-top: 1px;
+}
+
+/* File path */
+.tnw-bulk-preview-path {
+    flex: 1;
+    font-size: 0.88em;
+    color: var(--text-normal);
+    font-family: var(--font-monospace);
+    word-break: break-all;
+}
+
+/* Current-type annotation ("← article") shown when a file already has a type */
+.tnw-bulk-preview-current-note-type {
+    flex-shrink: 0;
+    font-size: 0.78em;
+    color: var(--text-faint);
+    font-style: italic;
+    white-space: nowrap;
+}
+/* Schema-driven creation form. */
+.tnw-create-modal {
+    width: min(720px, 94vw);
+}
+
+.tnw-create-modal .tnw-create-form {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.tnw-create-modal .tnw-create-note-type,
+.tnw-create-modal .tnw-create-links {
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.tnw-create-modal .tnw-create-field {
+    border-top: 1px solid var(--background-modifier-border);
+}
+
+.tnw-create-modal .tnw-create-field > .setting-item {
+    border-top: 0;
+}
+
+.tnw-create-modal .tnw-create-text-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.tnw-create-modal .tnw-create-text-field .setting-item-control,
+.tnw-create-modal .tnw-create-text-field textarea {
+    width: 100%;
+}
+
+.tnw-create-modal .tnw-create-text-field .setting-item-control {
+    flex-wrap: wrap;
+}
+
+.tnw-create-modal textarea {
+    resize: vertical;
+    min-height: 72px;
+}
+
+.tnw-create-modal input,
+.tnw-create-modal select {
+    max-width: 100%;
+}
+
+.tnw-create-modal .tnw-create-nested,
+.tnw-create-modal .tnw-create-choices {
+    border-left: 2px solid var(--background-modifier-border);
+    padding-left: 16px;
+    margin-bottom: 16px;
+}
+
+.tnw-create-modal .tnw-create-path {
+    padding: 12px;
+    background: var(--background-secondary);
+    border-radius: var(--radius-s);
+    overflow-wrap: anywhere;
+    font-family: var(--font-monospace);
+    font-size: var(--font-smaller);
+}
+
+.tnw-create-modal .tnw-create-error {
+    color: var(--text-error);
+    overflow-wrap: anywhere;
+}
+
+.tnw-create-modal .tnw-create-error:empty {
+    display: none;
+}
+
+.tnw-create-modal .tnw-create-file-list {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.tnw-create-modal .tnw-create-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--background-primary);
+    padding-bottom: 0;
+}
+
+@media (max-width: 600px) {
+    .tnw-create-modal .setting-item {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .tnw-create-modal .setting-item-control {
+        max-width: 100%;
+        flex-wrap: wrap;
+    }
+}
