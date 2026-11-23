@@ -1,4 +1,4 @@
-import { App, TFile, Notice } from "obsidian";
+import { App, TFile, TFolder, Notice } from "obsidian";
 import { TypedNoteWorkflowsSettings, NoteTypePropertyInfo, NoteTypeDefinitionProperties, PropertyDefinition, SchemaResolution } from "../types";
 import { getDefaultValueForPropertyType } from "../utils/helpers";
 import { resolveDefinition, stringList } from "../schema/definitions";
@@ -94,6 +94,27 @@ export class NoteTypeService {
 
     private nameOf(file: TFile): string {
         return file.path.slice(this.getNoteTypesPath().length + 1, -3);
+    }
+
+    /** Shared creation/rename validation; names are relative to the schema folder. */
+    validateNewName(input: string): string | null {
+        const name = input.trim();
+        if (!name) return "Enter a new note type name.";
+        if (name.toLowerCase().endsWith(".md")) return "Enter the note type name without .md.";
+        if (/[\\:*?"<>|#[\],]/.test(name) || [...name].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) || name.split("/").some(part =>
+            !part || part.startsWith(".") || part !== part.trim() || part.endsWith(".") ||
+            /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) {
+            return "Use a valid note type name or subfolder/name within the note types folder.";
+        }
+        const path = `${this.getNoteTypesPath()}/${name}.md`;
+        if (this.app.vault.getAbstractFileByPath(path) || this.app.vault.getFiles().some(file =>
+            file.path.toLowerCase() === path.toLowerCase())) return `A file or note type named "${name}" already exists.`;
+        const parts = path.split("/");
+        for (let i = 1; i < parts.length; i++) {
+            const parent = this.app.vault.getAbstractFileByPath(parts.slice(0, i).join("/"));
+            if (parent && !(parent instanceof TFolder)) return `A file blocks the destination folder: ${parent.path}`;
+        }
+        return null;
     }
 
     getNoteTypeFile(noteTypeName: string): TFile | null {

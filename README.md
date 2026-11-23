@@ -116,7 +116,7 @@ Command labels begin with a scope so related actions group together:
 | `Note properties:` | Sort, insert missing, append missing, prepend missing, and clean the current note's properties. |
 | `Vault:` | Bulk designate note types, update names, and curate typed note properties. |
 | `Navigate:` | Open a typed note or move to the next or previous matching note. |
-| `Note type:` | Clone or rename a note type, copy property definitions, and create a catalog. |
+| `Note type:` | Create, clone, or rename a note type, copy property definitions, and create a catalog. |
 | `File type:` | Create a Base that supplies candidates and title aliases to file selectors. |
 | `Workspace:` | Clean the workspace. |
 
@@ -408,6 +408,38 @@ If a `.base` file already exists at the target path, a collision dialog offers t
 
 ---
 
+### Note type: Create new note type
+
+Creates a Markdown definition in the configured note types folder and opens it.
+The command works with FileClass and standalone schemas, including when no types
+exist yet. The selected schema source supplies the folder unless **Note types path**
+overrides it. Missing folders are created automatically.
+
+Enter a unique name without `.md`; use `subfolder/name` for a nested type. Names
+are preserved as entered, with surrounding whitespace removed. Existing files,
+case-insensitive duplicates, and invalid paths are rejected without overwriting anything.
+
+The dialog has two optional sections:
+
+- **Create default fields** is enabled initially. It includes the ordered
+  **Default field definitions** list from settings, initially `title` with type `Input`.
+- **Copy fields from existing type** is disabled initially. Enabling it activates
+  the **Existing type** selector. It copies that definition's own fields, options,
+  and nested fields, with fresh IDs and updated parent references. It does not copy
+  inherited fields, class bindings, or other class settings.
+
+When both options are enabled, defaults come first. A copied root field with the
+same name replaces its default in place; other copied fields follow in source
+order. Turn both options off to create a blank schema with an empty fields list.
+Errors keep the dialog open so you can correct the name or options and retry.
+
+In settings, **Default field definitions** provides a name and type dropdown for
+each field, plus **Add field**, delete, and move-up/move-down controls. An empty
+list is allowed and remains empty after restarting. The types follow
+[Fileclass's supported field inputs](https://mdelobelle.github.io/fileclass/fields/).
+This editor defines names and types; configure choices, selector Bases, and other
+advanced options in the created type definition.
+
 ### Note type: Clone
 
 Creates a new note type (fileClass) as a copy of an existing one.
@@ -692,6 +724,7 @@ Closes all open tabs except one and collapses the file explorer. A quick reset t
 | **Schema source** | Automatic (Fileclass, then Metadata Menu, then standalone), or select a source explicitly. | Automatic |
 | **Note types path** | Vault folder containing note type definitions. Each definition is a Markdown note. Leave empty to read from the selected integration. | *(auto)* |
 | **Fallback note types path** | Standalone schema folder when no Note types path is set. | `system/schema/note-types` |
+| **Default field definitions** | Ordered names and field types offered by **Create new note type**; add, delete, and reorder entries in settings. | `title` (`Input`) |
 
 ### Property names
 

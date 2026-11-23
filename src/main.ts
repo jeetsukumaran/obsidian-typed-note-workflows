@@ -23,6 +23,7 @@ import {
     createTypedNoteCatalog,
     createSelectorBase,
     cloneNoteType,
+    createNoteType,
     renameNoteType,
     copyPropertiesFrom,
     bulkDesignateNoteType,
@@ -254,6 +255,12 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
             callback: () => createSelectorBase(this.app, this.settings, this.noteTypeService),
         });
 
+        this.addCommand({
+            id: "create-note-type",
+            name: "Note type: Create new note type",
+            callback: () => createNoteType(this.app, this.settings, this.noteTypeService, this.notePropertiesService),
+        });
+
         // Clone commands
         this.addCommand({
             id: "clone-note-type",
@@ -361,6 +368,9 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         // Migrate the previous settings key; future saves use only the new name.
         const { noteTypeAssignment: legacyDesignation, ...loaded } = (await this.loadData()) ?? {};
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
+        const defaultFields: TypedNoteWorkflowsSettings["defaultFieldDefinitions"] = Array.isArray(loaded.defaultFieldDefinitions)
+            ? loaded.defaultFieldDefinitions : DEFAULT_SETTINGS.defaultFieldDefinitions;
+        this.settings.defaultFieldDefinitions = defaultFields.map(field => ({ ...field }));
         this.settings.noteTypeDesignation = {
             ...DEFAULT_SETTINGS.noteTypeDesignation,
             ...legacyDesignation,

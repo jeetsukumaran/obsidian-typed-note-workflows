@@ -32,6 +32,7 @@ export { createTypedNoteCatalog } from "./CreateCatalogCommand";
 export { createSelectorBase } from "./CreateSelectorBaseCommand";
 
 export { cloneNoteType } from "./CloneNoteTypeCommand";
+export { createNoteType } from "./CreateNoteTypeCommand";
 
 export { renameNoteType } from "./RenameNoteTypeCommand";
 

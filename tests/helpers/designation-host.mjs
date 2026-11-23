@@ -64,7 +64,7 @@ export async function designationHost({
     basesAdapter = { isBasesAvailable: () => false },
     generateLink = (target, sourcePath, _subpath, alias) => `[[${target.path.replace(/\.md$/, "")}${alias ? `|${alias}` : ""}]]`,
 } = {}) {
-    const notices = [], errors = [], writes = [], renames = [], folders = [], saves = [], modals = [], created = [], opened = [];
+    const notices = [], errors = [], writes = [], renames = [], folders = [], saves = [], modals = [], created = [], opened = [], settingTabs = [];
     let saved = { noteTypesPath: "types", noteTypeDesignation: { targetNoteType: "project", ...options }, ...settings };
     let current = clone(frontmatter);
     const body = "# Body\n\nKeep this text and [[link]].\n";
@@ -93,12 +93,14 @@ export async function designationHost({
         workspace: { activeEditor: { editor: { getSelection: () => selection } }, getActiveFile: () => active ? file : null, on: () => ({}), getLeaf: () => ({ openFile: async target => opened.push(target.path) }) },
         vault: {
             getAbstractFileByPath: name => name === file.path ? file : existing.get(name) ?? null,
-            getMarkdownFiles: () => [...noteTypeFiles, file],
+            getMarkdownFiles: () => [...noteTypeFiles, ...created.filter(entry => entry.path.endsWith(".md")).map(entry => existing.get(entry.path)), file],
             getFiles: () => [...existing.values()].filter(item => item instanceof TFile).concat(file),
             getRoot: () => rootFolder,
             getAllFolders: () => [...existing.values()].filter(item => item instanceof TFolder),
             async read(target) {
                 if (target.path in extraFiles) return extraFiles[target.path];
+                const name = target.path.slice("types/".length, -3);
+                if (target !== file && Object.hasOwn(schemas, name)) return `---\n${JSON.stringify(schemas[name])}\n---\n`;
                 assert.equal(target, file);
                 if (failure === "read") throw new Error("Read failed");
                 return rawContent ?? `---\n${JSON.stringify(current, null, 2)}\n---\n${body}`;
@@ -149,9 +151,11 @@ export async function designationHost({
         empty() { this.rows = []; this.children = []; }
         createEl(tag, props = {}) { const child = Object.assign(new Element(), { tag, ...props }); this.children.push(child); return child; }
         createDiv(props) { return this.createEl("div", props); }
+        createSpan(props) { return this.createEl("span", props); }
         addClass(value) { this.cls = [this.cls, value].filter(Boolean).join(" "); }
         setText(value) { this.text = value; }
         setAttribute(key, value) { this[key] = value; }
+        setAttr(key, value) { this.setAttribute(key, value); }
         addEventListener(event, callback) { this.listeners.set(event, callback); }
         querySelector() { return null; }
         querySelectorAll() { return []; }
@@ -166,6 +170,8 @@ export async function designationHost({
         addOption(key, label) { this.options.set(key, label); return this; }
         setButtonText(value) { this.text = value; return this; }
         setCta() { return this; }
+        setIcon(value) { this.icon = value; return this; }
+        setTooltip(value) { this.tooltip = value; return this; }
         setDisabled(value) { this.disabled = value; return this; }
         onChange(callback) { this.callback = callback; return this; }
         onClick(callback) { this.callback = callback; return this; }
@@ -198,6 +204,7 @@ export async function designationHost({
         addDropdown(callback) { return this.addControl(callback); }
         addToggle(callback) { return this.addControl(callback); }
         addButton(callback) { return this.addControl(callback); }
+        addExtraButton(callback) { return this.addControl(callback); }
         addText(callback) { const control = new TextControl(this); this.controls.push(control); callback(control); return this; }
         addTextArea(callback) { return this.addText(control => { control.inputEl.tag = "textarea"; callback(control); }); }
     }
@@ -214,14 +221,15 @@ export async function designationHost({
             saved = clone(value); saves.push(saved);
         }
         addCommand(command) { this.commands.set(command.id, command); }
-        addSettingTab() {}
+        addSettingTab(tab) { settingTabs.push(tab); }
         registerEvent() {}
     }
     const module = { exports: {} };
     new Function("require", "module", "exports", "console", "window", bundleSource)(
         name => name === "obsidian" ? {
             Plugin, Modal, Setting, TFile, TFolder,
-            SuggestModal: class { setPlaceholder() {} setInstructions() {} }, PluginSettingTab: class {},
+            SuggestModal: class { setPlaceholder() {} setInstructions() {} },
+            PluginSettingTab: class { constructor() { this.containerEl = new Element(); } },
             Notice: class { constructor(message) { notices.push(message); } },
             parseYaml, normalizePath: value => value.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, ""),
             stringifyYaml: value => JSON.stringify(value, null, 2),
@@ -239,7 +247,7 @@ export async function designationHost({
         return !interactiveDesignation && this.options.submitLabel === "Designate note type" ? this.draft.save() : openEditor.call(this);
     };
     return {
-        file, app, notices, errors, writes, renames, folders, saves, modals, body, created, opened, classes: module.exports,
+        file, app, notices, errors, writes, renames, folders, saves, modals, body, created, opened, settingTabs, classes: module.exports,
         get plugin() { return plugin; },
         get frontmatter() { return current; },
         get saved() { return saved; },

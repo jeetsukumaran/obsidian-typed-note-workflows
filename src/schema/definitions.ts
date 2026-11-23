@@ -74,7 +74,7 @@ export function resolveDefinition(
 }
 
 /** Accept FileClass names and legacy Metadata Menu IDs; retain unnamed neighbours. */
-function orderProperties(properties: PropertyDefinition[], order: string[]): PropertyDefinition[] {
+export function orderProperties(properties: PropertyDefinition[], order: string[]): PropertyDefinition[] {
     const names = new Set(properties.map(property => property.name));
     const ranks = new Map<string, number>();
     for (const entry of order) {

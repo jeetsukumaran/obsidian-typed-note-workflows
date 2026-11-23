@@ -10,6 +10,8 @@ export interface TypedNoteWorkflowsSettings {
     noteTypesPath: string | null;
     /** Standalone schema folder when no explicit path is set. */
     noteTypesPathFallback: string;
+    /** Ordered field templates offered when creating a note type. */
+    defaultFieldDefinitions: DefaultFieldDefinition[];
     /** Configured property names */
     propertyNames: PropertyNames;
     /** Wrap around when navigating */
@@ -46,6 +48,11 @@ export interface TypedNoteWorkflowsSettings {
     catalogMtimeProperty: CatalogTimestampProperty;
     /** Last submitted options for designating a note's type. */
     noteTypeDesignation: NoteTypeDesignationOptions;
+}
+
+export interface DefaultFieldDefinition {
+    name: string;
+    type: string;
 }
 
 /** Options remembered by the note type designation dialog. */
@@ -179,6 +186,7 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
     schemaSource: "auto",
     noteTypesPath: null,
     noteTypesPathFallback: "system/schema/note-types",
+    defaultFieldDefinitions: [{ name: "title", type: "Input" }],
     propertyNames: {
         noteType: "",
         title: "title",

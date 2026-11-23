@@ -1,6 +1,7 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import TypedNoteWorkflowsPlugin from "./main";
 import { DEFAULT_SETTINGS } from "./types";
+import { FIELD_TYPES } from "./schema/fieldTypes";
 
 // ─── Shared template syntax description ───────────────────────────────────────
 
@@ -88,6 +89,10 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                         await this.plugin.saveSettings();
                     })
             );
+
+        new Setting(containerEl).setName("Default field definitions").setHeading()
+            .setDesc("Fields offered when creating a new note type. Edit names and types, and use the arrows to change their order. Configure advanced field options in the created definition.");
+        this.renderDefaultFields(containerEl.createDiv());
 
         // ── Property Names ───────────────────────────────────────────────────────
         new Setting(containerEl).setName("Property names").setHeading();
@@ -579,6 +584,46 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             mappings.push(defaultRow());
             void onUpdate();
         });
+    }
+
+    private renderDefaultFields(container: HTMLElement): void {
+        container.empty();
+        const fields = this.plugin.settings.defaultFieldDefinitions;
+        const saveAndRender = async () => { await this.plugin.saveSettings(); this.renderDefaultFields(container); };
+        fields.forEach((field, index) => {
+            new Setting(container).setName(`Field ${index + 1}`)
+                .addText(text => {
+                    text.setPlaceholder("Field name").setValue(field.name).onChange(async value => {
+                        field.name = value.trim();
+                        await this.plugin.saveSettings();
+                    });
+                    text.inputEl.setAttribute("aria-label", `Field ${index + 1} name`);
+                })
+                .addDropdown(dropdown => {
+                    for (const type of FIELD_TYPES) dropdown.addOption(type, type);
+                    if (!FIELD_TYPES.includes(field.type)) dropdown.addOption(field.type, `${field.type} (unsupported)`);
+                    dropdown.setValue(field.type).onChange(async value => { field.type = value; await this.plugin.saveSettings(); });
+                    dropdown.selectEl.setAttribute("aria-label", `Field ${index + 1} type`);
+                })
+                .addExtraButton(button => button.setIcon("arrow-up").setTooltip("Move field up").setDisabled(index === 0).onClick(async () => {
+                    if (index === 0) return;
+                    [fields[index - 1], fields[index]] = [fields[index], fields[index - 1]];
+                    await saveAndRender();
+                }))
+                .addExtraButton(button => button.setIcon("arrow-down").setTooltip("Move field down").setDisabled(index === fields.length - 1).onClick(async () => {
+                    if (index === fields.length - 1) return;
+                    [fields[index], fields[index + 1]] = [fields[index + 1], fields[index]];
+                    await saveAndRender();
+                }))
+                .addExtraButton(button => button.setIcon("trash").setTooltip("Delete field").onClick(async () => {
+                    fields.splice(index, 1);
+                    await saveAndRender();
+                }));
+        });
+        new Setting(container).addButton(button => button.setButtonText("Add field").onClick(async () => {
+            fields.push({ name: "", type: "Input" });
+            await saveAndRender();
+        }));
     }
 
     // ── Path and filename mapping editors ──────────────────────────────────
