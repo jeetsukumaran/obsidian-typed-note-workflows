@@ -175,13 +175,13 @@ export class TypedNotePropertiesModal<Result> extends Modal {
     private renderLocation(): void {
         new Setting(this.formEl).setName("File location").setHeading();
         new Setting(this.formEl).setName("Override directory").setDesc("Use a vault-relative directory. Leave it blank for the vault root.")
-            .addToggle(toggle => toggle.onChange(enabled => {
+            .addToggle(toggle => toggle.setValue(this.draft.folderOverride !== undefined).onChange(enabled => {
                 this.draft.folderOverride = enabled ? this.directoryInput.getValue() : undefined;
                 this.directoryInput.setDisabled(!enabled);
                 this.refreshPreview();
             }));
         new Setting(this.formEl).setName("Directory").addText(text => {
-            this.directoryInput = text.setDisabled(true).setPlaceholder("Vault root").onChange(value => {
+            this.directoryInput = text.setValue(this.draft.folderOverride ?? "").setDisabled(this.draft.folderOverride === undefined).setPlaceholder("Vault root").onChange(value => {
                 this.draft.folderOverride = value; this.refreshPreview();
             });
             text.inputEl.setAttribute("aria-label", "Directory");

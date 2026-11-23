@@ -66,6 +66,12 @@ export class NoteTypeService {
         return this.settings.propertyNames.noteType || (typeof alias === "string" && alias ? alias : "fileClass");
     }
 
+    /** Fileclass's preferred destination for generated Bases, when selected. */
+    getBasesFolder(): string {
+        const folder = this.getSource() === "fileclass" ? this.providerSettings().basesFolder : undefined;
+        return typeof folder === "string" ? folder.replace(/^\/+|\/+$/g, "") : "";
+    }
+
     getNoteTypesPath(): string {
         const configured = this.providerSettings().classFilesPath;
         const path = this.settings.noteTypesPath || (typeof configured === "string" ? configured : "") || this.settings.noteTypesPathFallback;

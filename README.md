@@ -117,6 +117,7 @@ Command labels begin with a scope so related actions group together:
 | `Vault:` | Bulk assign note types, update names, and curate typed note properties. |
 | `Navigate:` | Open a typed note or move to the next or previous matching note. |
 | `Note type:` | Clone or rename a note type, copy property definitions, and create a catalog. |
+| `File type:` | Create a Base that supplies candidates and title aliases to file selectors. |
 | `Workspace:` | Clean the workspace. |
 
 ### Note file: Create typed note
@@ -144,8 +145,10 @@ all entered properties available to templates. Enable **Override directory** and
 **Override filename** to choose another destination. An empty directory override
 means the vault root; the filename accepts an optional `.md` extension.
 
-Click **Create typed note** to write and open the note. Selected editor text becomes
-its body. Cancel creates nothing. Validation errors, write failures, and filename
+Click **Create typed note** to write and open the note. When invoked from the command
+palette, selected editor text becomes its body. When invoked from a folder's context
+menu, the body starts empty and **Override directory** starts enabled for that folder.
+Cancel creates nothing. Validation errors, write failures, and filename
 collisions keep the form open with your entries intact.
 
 Fileclass Base filters using `this` require a saved note and cannot see this form's
@@ -177,16 +180,19 @@ Right-click a note or folder and open **Typed Note Workflows**:
 
 | Target | Actions |
 |---|---|
-| Markdown (`.md`) or Quarto (`.qmd`) note | All **Note file:** commands: create a typed note, assign type, reshelve, and update name. All **Note properties:** commands: sort, insert missing, append missing, prepend missing, and clean, including every sort and cleanup variant. |
-| Folder | **Bulk assign note type**, **Bulk update names**, **Bulk reshelve**, **Bulk curate typed note properties** |
+| Markdown (`.md`) or Quarto (`.qmd`) note | **Note file:** commands: assign type, reshelve, and update name. All **Note properties:** commands: sort, insert missing, append missing, prepend missing, and clean, including every sort and cleanup variant. |
+| Folder | **Note file: Create typed note**, **Bulk assign note type**, **Bulk update names**, **Bulk reshelve**, **Bulk curate typed note properties** |
 
 File commands use the same labels as the Command Palette, grouped into **Note file**
 and **Note properties** sections. Actions that change a note operate on the clicked
-note, including when a different note is active or no note is open. **Note file: Create
-typed note** opens the creation form and follows the configured destination rules;
-it copies selected text only when the clicked note is the active note.
+note, including when a different note is active or no note is open.
 
-Folder actions open the bulk dialog with the clicked folder selected, recursion
+On a folder, **Note file: Create typed note** opens the creation form with that
+folder selected as the directory override. You can edit the directory or turn off
+the override to use your path mappings. Filename mappings still apply. Creation
+starts with an empty body, even if another note has selected text.
+
+Bulk folder actions open the bulk dialog with the clicked folder selected, recursion
 enabled, and include/exclude filters available. **Bulk assign note type** previews
 the matching files before applying the selected assignment and post-assign operations.
 **Bulk curate typed note properties** opens the curation dialog for the clicked
@@ -319,6 +325,53 @@ Non-interactive *ensure*: adds missing schema properties, preserves declared pro
 Non-interactive *enforce*: adds missing properties **and removes** any properties not defined in the note type schema, using the default sort from settings. Use with care — there is no confirmation dialog.
 
 ---
+
+### File type: Create selector Base
+
+Creates a standard `.base` table for the candidates of a File or MultiFile property.
+The dialog opens directly and lets you choose the file type, destination directory,
+filename, and columns. The active note's type is selected when available.
+
+The default view filters Markdown notes by the configured **Note type property**.
+It matches the selected type exactly, including membership in a list of types.
+The required Title column uses **Title property**, falling back to the filename
+without its extension when that property is empty. The view sorts by this title.
+Folder, tag, and bookmark bindings alone do not match this property filter.
+
+All additional columns start **off**. Enable any top-level schema property,
+including inherited properties, or file information: date created, date modified,
+full vault-relative path, filename, filename without extension, parent directory,
+extension, size, tags, and outgoing links. Each included column has an editable
+heading alias. Object properties remain whole objects; nested children are not
+exposed as unrelated top-level properties. Changing the file type or choosing
+**Reload columns** reloads the schema and resets the optional columns.
+
+When Fileclass is the selected integration, its **Bases folder** supplies the
+initial directory; otherwise the default is the vault root. The initial filename
+is `selector.<type>.base`. Missing folders are created, and existing destinations
+must be given a different name. The dialog keeps your choices if creation fails.
+
+To use the result in a File or MultiFile property's options, enter the values
+shown under **Connect a file selector**. For example:
+
+```yaml
+baseFile: selectors/selector.person.base
+viewName: Selector
+displayColumn: formula.selector_title
+```
+
+These options follow [Fileclass's link-field configuration](https://mdelobelle.github.io/fileclass/fields/#link-fields-file--media).
+The Base includes the same values in comments for reference. `displayColumn` is
+the column's identifier, regardless of its heading alias. Its formula returns
+plain title text so the picker can write that text as the selected link's alias.
+Creating the Base does not assign it to an existing property or change a schema.
+
+The command uses the selected schema source, including Fileclass's public schema
+API when applicable, Metadata Menu schemas, and standalone files. The generated
+table follows [Obsidian's Bases syntax](https://help.obsidian.md/bases/syntax) and
+requires the core Bases plugin to query it. It does not require Fileclass to
+display it. Typed Note Workflows' own file pickers understand the same three
+selector options; Metadata Menu's own pickers retain their Dataview configuration.
 
 ### Note type: Create catalog
 

@@ -21,6 +21,7 @@ import {
     cleanWorkspace,
     curateVault,
     createTypedNoteCatalog,
+    createSelectorBase,
     cloneNoteType,
     renameNoteType,
     copyPropertiesFrom,
@@ -65,7 +66,7 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
     private registerCommands(): void {
         /* eslint-disable obsidianmd/ui/sentence-case -- Command labels use the requested "Scope: Action" capitalization. */
         // The palette and file menu share definitions; only the target differs.
-        const noteCommands = new Map<string, NoteCommand[]>();
+        const noteCommands = new Map<string, NoteCommand[]>([["file", []], ["properties", []]]);
         const addNoteCommand = (scope: "file" | "properties", command: NoteCommand): void => {
             const commands = noteCommands.get(scope) ?? [];
             commands.push(command);
@@ -73,13 +74,14 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
             this.addCommand({ ...command, callback: () => command.callback() });
         };
 
-        // Create commands
-        addNoteCommand("file", {
+        // Creation belongs to the palette and folder menus, not existing notes.
+        const createTypedNoteCommand = {
             id: "create-new-typed-note",
             name: "Note file: Create typed note",
             icon: "file-plus",
-            callback: file => createNewTypedNote(this.app, this.settings, this.noteTypeService, file),
-        });
+            callback: (directory?: string) => createNewTypedNote(this.app, this.settings, this.noteTypeService, directory),
+        };
+        this.addCommand({ ...createTypedNoteCommand, callback: () => createTypedNoteCommand.callback() });
 
         // Navigation commands
         this.addCommand({
@@ -234,6 +236,13 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                 createTypedNoteCatalog(this.app, this.settings, this.noteTypeService),
         });
 
+        // Selector Base command
+        this.addCommand({
+            id: "create-selector-base",
+            name: "File type: Create selector Base",
+            callback: () => createSelectorBase(this.app, this.settings, this.noteTypeService),
+        });
+
         // Clone commands
         this.addCommand({
             id: "clone-note-type",
@@ -290,6 +299,8 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
 
                         if (file instanceof TFolder) {
                             const directory = file.path === "/" ? "" : file.path;
+                            actions.addItem(action => action.setTitle(createTypedNoteCommand.name).setIcon(createTypedNoteCommand.icon).setSection(section)
+                                .onClick(() => createTypedNoteCommand.callback(directory)));
                             actions.addItem(action => action.setTitle("Bulk assign note type").setIcon("tag").setSection(section)
                                 .onClick(() => bulkAssignNoteType(this.app, this.settings, this.noteTypeService,
                                     this.notePropertiesService, directory)));

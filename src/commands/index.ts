@@ -29,6 +29,8 @@ export { cleanWorkspace } from "./WorkspaceCommand";
 
 export { createTypedNoteCatalog } from "./CreateCatalogCommand";
 
+export { createSelectorBase } from "./CreateSelectorBaseCommand";
+
 export { cloneNoteType } from "./CloneNoteTypeCommand";
 
 export { renameNoteType } from "./RenameNoteTypeCommand";

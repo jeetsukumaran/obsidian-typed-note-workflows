@@ -3,6 +3,7 @@ import test from "node:test";
 import moment from "moment";
 import yaml from "js-yaml";
 import { assignmentHost } from "./helpers/assignment-host.mjs";
+import { openFileMenu } from "./helpers/file-menu.mjs";
 
 const field = (name, type = "Input", extra = {}) => ({ name, id: name, type, ...extra });
 const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
@@ -20,10 +21,16 @@ async function until(check) {
     assert.fail("Expected command state was not reached");
 }
 
-async function open(options = {}) {
+async function open(options = {}, folderPath, submenus = true) {
     const env = await assignmentHost({ source: "fileclass", schemas: { project: { fields: [] } }, runtime, ...options });
     env.classes.StringSuggesterModal.prototype.openAndGetValue = async () => "project";
-    const completion = env.plugin.commands.get("create-new-typed-note").callback();
+    let create = env.plugin.commands.get("create-new-typed-note");
+    if (folderPath !== undefined) {
+        const folder = folderPath && folderPath !== "/" ? env.app.vault.getAbstractFileByPath(folderPath) : env.app.vault.getRoot();
+        if (folderPath === "/") folder.path = "/";
+        create = openFileMenu(env, folder, submenus).actions.find(item => item.title === "Note file: Create typed note");
+    }
+    const completion = create.callback();
     await until(() => env.modals.length || env.errors.length);
     assert.deepEqual(env.errors, []);
     const modal = env.modals.at(-1);
@@ -35,6 +42,55 @@ async function submit(modal) {
     click(modal, "Create typed note");
     await until(() => !modal.saving);
 }
+
+for (const submenus of [true, false]) {
+    for (const folderPath of ["parent/child", "", "/"]) {
+        test(`folder creation prefills an editable directory and creates there (${folderPath || "root"}, submenus: ${submenus})`, async () => {
+            const { env, modal, completion } = await open({
+                path: "parent/child/existing.md",
+                selection: "Unrelated editor selection",
+                settings: { filenameMappings: [[".*", "prefix--{{ title }}"]] },
+            }, folderPath, submenus);
+            const directory = folderPath === "/" ? "" : folderPath;
+            assert.equal(control(modal, "Override directory").value, true);
+            assert.equal(control(modal, "Directory").value, directory);
+            assert.equal(control(modal, "Directory").disabled, false);
+            assert.deepEqual(env.created, []);
+            control(modal, "title").change("From folder");
+            const destination = `${directory ? directory + "/" : ""}prefix--From folder.md`;
+            await until(() => modal.previewEl.text === `Destination: ${destination}`);
+            await submit(modal); await completion;
+            assert.equal(env.created[0].path, destination);
+            assert.ok(env.created[0].content.endsWith("---\n"));
+            assert.equal(env.created[0].content.includes("Unrelated editor selection"), false);
+            assert.deepEqual(env.opened, [destination]);
+            assert.deepEqual(env.writes, []);
+            assert.deepEqual(env.errors, []);
+        });
+    }
+}
+
+test("folder creation can change its destination or return to type path mappings", async () => {
+    const { env, modal, completion } = await open({ settings: { filenameMappings: [[".*", "{{ title }}"]] } }, "inbox");
+    control(modal, "title").change("Moved");
+    control(modal, "Directory").change("custom/deep");
+    await until(() => modal.previewEl.text === "Destination: custom/deep/Moved.md");
+    control(modal, "Override directory").change(false);
+    await until(() => modal.previewEl.text === "Destination: content/project/Moved.md");
+    assert.equal(control(modal, "Directory").disabled, true);
+    await submit(modal); await completion;
+    assert.equal(env.created[0].path, "content/project/Moved.md");
+});
+
+test("cancelling folder creation leaves the folder and existing note untouched", async () => {
+    const { env, modal, completion } = await open({}, "inbox");
+    control(modal, "title").change("Discarded draft");
+    click(modal, "Cancel"); await completion;
+    assert.deepEqual(env.created, []);
+    assert.deepEqual(env.folders, []);
+    assert.deepEqual(env.writes, []);
+    assert.deepEqual(env.renames, []);
+});
 
 test("creation command renders and saves typed, inherited and nested properties with the selected body", async () => {
     const before = moment();

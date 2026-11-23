@@ -1,7 +1,7 @@
-import { App, normalizePath, stringifyYaml, TFile, TFolder } from "obsidian";
+import { App, stringifyYaml, TFile } from "obsidian";
 import { PropertyDefinition, NoteTypePropertyInfo, TypedNoteWorkflowsSettings } from "../types";
 import { sortEntries } from "../utils/helpers";
-import { computeFilePath, ensureFolderExists, FilePathInfo } from "../utils/pathUtils";
+import { computeFilePath, ensureFolderExists, FilePathInfo, validateNewVaultFilePath } from "../utils/pathUtils";
 import { TypedNoteProperty, TypedNotePropertyService } from "./TypedNotePropertyService";
 import { NoteTypeService } from "./NoteTypeService";
 
@@ -68,22 +68,8 @@ export class TypedNoteCreationService {
         if (!path.basename.trim() || path.basename === "." || path.basename === ".." || /[/\\]/.test(path.basename)) {
             throw new Error("The filename is empty or contains a folder separator.");
         }
-        path.folder = path.folder.replace(/\/+$/, "");
-        path.fullPath = path.folder ? `${path.folder}/${path.basename}.md` : `${path.basename}.md`;
-        const parts = path.fullPath.split("/");
-        if (parts.some(part => !part || part === "." || part === ".." || /[\\:*?"<>|]/.test(part) ||
-            [...part].some(character => character.charCodeAt(0) < 32) || part.endsWith(".") || part.endsWith(" "))) {
-            throw new Error("Use a vault-relative path with valid folder and file names; '.' and '..' are not allowed.");
-        }
-        path.fullPath = normalizePath(path.fullPath);
+        path.fullPath = validateNewVaultFilePath(this.app, path.folder, `${path.basename}.md`);
         path.folder = path.fullPath.slice(0, Math.max(0, path.fullPath.lastIndexOf("/")));
-        if (this.app.vault.getAbstractFileByPath(path.fullPath)) throw new Error(`File already exists: ${path.fullPath}`);
-        let parent = "";
-        for (const part of path.folder.split("/").filter(Boolean)) {
-            parent = parent ? `${parent}/${part}` : part;
-            const existing = this.app.vault.getAbstractFileByPath(parent);
-            if (existing && !(existing instanceof TFolder)) throw new Error(`A file blocks the directory: ${parent}`);
-        }
     }
 
     async preview(): Promise<FilePathInfo> { return (await this.prepare(false)).path; }

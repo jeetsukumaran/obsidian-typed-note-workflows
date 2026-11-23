@@ -8,7 +8,7 @@ const control = (modal, name) => modal.contentEl.rows.find(row => row.name === n
 const click = (modal, text) => modal.contentEl.rows.flatMap(row => row.controls).find(button => button.text === text).click();
 const fileAction = (actions, name) => actions.find(item => item.title === `Note file: ${name}`);
 const noteCommandNames = env => ["Note file:", "Note properties:"].flatMap(prefix =>
-    [...env.plugin.commands.values()].filter(command => command.name.startsWith(prefix)).map(command => command.name));
+    [...env.plugin.commands.values()].filter(command => command.name.startsWith(prefix) && command.id !== "create-new-typed-note").map(command => command.name));
 
 for (const active of [false, true]) {
     for (const action of ["Sort", "Sort (schema order)", "Sort (alphabetical)", "Insert missing (alphabetical)",
@@ -66,20 +66,20 @@ for (const stage of ["action", "confirmation"]) {
     });
 }
 
-for (const active of ["clicked", "other", "none"]) {
-    test(`file-menu creation uses selection only from the clicked note (active: ${active})`, async () => {
+for (const active of [true, false]) {
+    test(`folder-menu creation targets the clicked folder with ${active ? "another active note" : "no active note"}`, async () => {
         const env = await assignmentHost({ selection: "Selected body", settings: { filenameMappings: [[".*", "{{ title }}"]] } });
-        env.app.workspace.getActiveFile = () => active === "clicked" ? env.file : active === "other" ? new env.file.constructor("other/active.md") : null;
+        env.app.workspace.getActiveFile = () => active ? new env.file.constructor("other/active.md") : null;
         env.classes.StringSuggesterModal.prototype.openAndGetValue = async () => "project";
         env.classes.TypedNotePropertiesModal.prototype.openAndSave = async function () {
             this.draft.properties.find(property => property.definition.name === "title").text = "Created from menu";
             return this.draft.save();
         };
-        const { actions } = openFileMenu(env, env.file);
+        const { actions } = openFileMenu(env, env.app.vault.getAbstractFileByPath("inbox"));
         await fileAction(actions, "Create typed note").callback();
         assert.equal(env.created.length, 1);
-        assert.equal(env.created[0].content.split("---\n").slice(2).join("---\n"), active === "clicked" ? "Selected body" : "");
-        assert.deepEqual(env.opened, ["content/project/Created from menu.md"]);
+        assert.equal(env.created[0].content.split("---\n").slice(2).join("---\n"), "");
+        assert.deepEqual(env.opened, ["inbox/Created from menu.md"]);
         assert.equal(env.writes.length, 0);
         assert.deepEqual(env.errors, []);
     });
@@ -147,11 +147,13 @@ for (const submenus of [true, false]) {
             assert.equal(menu.items.length, submenus ? 1 : 1 + noteCommandNames(env).length);
             assert.equal(Boolean(group.isLabel), !submenus);
             assert.deepEqual(actions.map(item => item.title), noteCommandNames(env));
+            assert.equal(fileAction(actions, "Create typed note"), undefined);
+            assert.equal(env.plugin.commands.get("create-new-typed-note").name, "Note file: Create typed note");
             for (const action of actions) assert.equal(action.section,
                 action.title.startsWith("Note file:") ? "typed-note-workflows-file" : "typed-note-workflows-properties");
         }
         const { actions } = openFileMenu(env, env.app.vault.getAbstractFileByPath("inbox"), submenus);
-        assert.deepEqual(actions.map(item => item.title), ["Bulk assign note type", "Bulk update names", "Bulk reshelve", "Bulk curate typed note properties"]);
+        assert.deepEqual(actions.map(item => item.title), ["Note file: Create typed note", "Bulk assign note type", "Bulk update names", "Bulk reshelve", "Bulk curate typed note properties"]);
         for (const command of env.plugin.commands.values()) {
             if (command.name.startsWith("Vault: Bulk ")) assert.ok(actions.some(item => item.title === command.name.slice("Vault: ".length)));
         }

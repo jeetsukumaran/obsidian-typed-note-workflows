@@ -1,4 +1,4 @@
-import { App, TFile } from "obsidian";
+import { App, normalizePath, TFile, TFolder } from "obsidian";
 import { Liquid } from "liquidjs";
 import { TypedNoteWorkflowsSettings } from "../types";
 import { sanitizeFilename } from "./helpers";
@@ -253,6 +253,29 @@ function resolveDateFromProperties(
 }
 
 // ─── Folder creation ──────────────────────────────────────────────────────────
+
+/** Validate a new vault file destination before creating any folders or files. */
+export function validateNewVaultFilePath(app: App, folder: string, filename: string): string {
+    if (!filename.trim() || filename === "." || filename === ".." || /[/\\]/.test(filename)) {
+        throw new Error("Enter a filename without folders. Use the directory field for folders.");
+    }
+    folder = folder.replace(/\/+$/, "");
+    const fullPath = folder ? `${folder}/${filename}` : filename;
+    const parts = fullPath.split("/");
+    if (parts.some(part => !part || part === "." || part === ".." || /[\\:*?"<>|]/.test(part) ||
+        [...part].some(character => character.charCodeAt(0) < 32) || part.endsWith(".") || part.endsWith(" "))) {
+        throw new Error("Use a vault-relative path with valid folder and file names; '.' and '..' are not allowed.");
+    }
+    const normalized = normalizePath(fullPath);
+    if (app.vault.getAbstractFileByPath(normalized)) throw new Error(`File already exists: ${normalized}`);
+    let parent = "";
+    for (const part of parts.slice(0, -1)) {
+        parent = parent ? `${parent}/${part}` : part;
+        const existing = app.vault.getAbstractFileByPath(parent);
+        if (existing && !(existing instanceof TFolder)) throw new Error(`A file blocks the directory: ${parent}`);
+    }
+    return normalized;
+}
 
 /**
  * Ensure a folder exists, creating it and parent folders if necessary.
