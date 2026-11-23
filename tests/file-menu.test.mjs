@@ -141,9 +141,11 @@ for (const submenus of [true, false]) {
         const env = await designationHost();
         for (const extension of ["md", "qmd"]) {
             const file = new env.file.constructor(`notes/example.${extension}`);
-            const { menu, group, actions } = openFileMenu(env, file, submenus);
+            const { menu, group, noteTypeGroup, actions } = openFileMenu(env, file, submenus);
             assert.equal(group.title, "Typed Note Workflows");
             assert.equal(group.section, "typed-note-workflows");
+            assert.equal(noteTypeGroup.title, "Designate type");
+            assert.equal(noteTypeGroup.section, group.section);
             assert.equal(menu.items.length, submenus ? 2 : 4 + noteCommandNames(env).length);
             assert.equal(Boolean(group.isLabel), !submenus);
             assert.deepEqual(actions.map(item => item.title), noteCommandNames(env));

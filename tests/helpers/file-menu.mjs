@@ -30,7 +30,7 @@ export function openFileMenu(env, file, submenus = true) {
     const menu = new Menu(submenus);
     handler(menu, file, "file-explorer-context-menu");
     const group = menu.items.find(item => item.title === "Typed Note Workflows");
-    const noteTypeGroup = menu.items.find(item => item.title === "Note type");
+    const noteTypeGroup = menu.items.find(item => item.title === "Designate type");
     const noteTypes = noteTypeGroup?.submenu?.items ?? menu.items.filter(item => item !== noteTypeGroup && item.section === "typed-note-workflows-note-types");
     return { menu, group, noteTypeGroup, noteTypes,
         actions: group?.submenu?.items ?? menu.items.filter(item => !item.isLabel && item !== noteTypeGroup && !noteTypes.includes(item)) };

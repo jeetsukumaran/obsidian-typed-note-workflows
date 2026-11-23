@@ -176,8 +176,9 @@ Two-step picker: first choose a note type, then choose a matching typed note. Th
 
 ### File explorer context menu
 
-Right-click a Markdown or Quarto note or a folder to open **Note type ›**. This
-top-level submenu lists every recognized note type, including types in nested
+Right-click a Markdown or Quarto note or a folder to open **Designate type ›**.
+It shares a context-menu section with **Typed Note Workflows**, with no separator
+between them. This top-level submenu lists every recognized note type, including types in nested
 definition folders, from the configured standalone, FileClass, or Metadata Menu
 source. The list refreshes each time you open the menu. It is disabled when no
 types are available.

@@ -300,14 +300,14 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                 "file-menu",
                 (menu: Menu, file: TAbstractFile) => {
                     if (!(file instanceof TFolder) && !(file instanceof TFile && (file.extension === "md" || file.extension === "qmd"))) return;
+                    const section = "typed-note-workflows";
                     menu.addItem(item => {
-                        const section = "typed-note-workflows-note-types";
                         const noteTypes = this.noteTypeService.getAvailableNoteTypeNames(false) ?? [];
-                        item.setTitle("Note type").setIcon("tag").setSection(section);
+                        item.setTitle("Designate type").setIcon("tag").setSection(section);
                         if (!noteTypes.length) { item.setDisabled(true); return; }
                         const actions = submenuOrSection(item, menu);
                         for (const noteType of noteTypes) {
-                            actions.addItem(action => action.setTitle(noteType).setIcon("tag").setSection(section)
+                            actions.addItem(action => action.setTitle(noteType).setIcon("tag").setSection(`${section}-note-types`)
                                 .onClick(() => file instanceof TFolder
                                     ? bulkDesignateNoteType(this.app, this.settings, this.noteTypeService,
                                         this.notePropertiesService, file.path === "/" ? "" : file.path, noteType)
@@ -315,7 +315,6 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                         }
                     });
                     menu.addItem(item => {
-                        const section = "typed-note-workflows";
                         item.setTitle(this.manifest.name).setIcon("workflow").setSection(section);
                         const actions = submenuOrSection(item, menu);
 

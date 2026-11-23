@@ -9,11 +9,11 @@ const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 const schemas = { zebra: { fields: [] }, "nested/Research": { fields: [] }, alpha: { fields: [] } };
 
 for (const source of ["none", "fileclass", "metadata-menu"]) {
-    test(`Note type lists the current ${source} catalog and designates using its type property`, async () => {
+    test(`Designate type lists the current ${source} catalog and designates using its type property`, async () => {
         const env = await designationHost({ source, schemas, providerSettings: { fileClassAlias: "kind" },
             settings: { noteTypesPath: source === "none" ? "types" : null }, options: { updateFileLocation: false } });
         const { menu, noteTypeGroup, noteTypes } = openFileMenu(env, env.file);
-        assert.ok(menu.items.includes(noteTypeGroup), "Note type is a top-level item");
+        assert.ok(menu.items.includes(noteTypeGroup), "Designate type is a top-level item");
         assert.deepEqual(noteTypes.map(item => item.title), ["alpha", "nested/Research", "zebra"]);
         const completion = noteTypes.find(item => item.title === "nested/Research").callback();
         const modal = env.modals.at(-1);
@@ -28,7 +28,7 @@ for (const source of ["none", "fileclass", "metadata-menu"]) {
 
 for (const submenus of [true, false]) {
     for (const active of [true, false]) {
-        test(`Note type designates only the clicked note (submenus: ${submenus}, active note: ${active})`, async () => {
+        test(`Designate type designates only the clicked note (submenus: ${submenus}, active note: ${active})`, async () => {
             const env = await designationHost({ schemas, path: `inbox/clicked.${active ? "md" : "qmd"}`,
                 options: { targetNoteType: "alpha", updateFileLocation: false, removeProperties: "never" } });
             const other = new env.file.constructor("other/active.md");
@@ -53,7 +53,7 @@ for (const submenus of [true, false]) {
 }
 
 for (const stage of ["configuration", "properties"]) {
-    test(`Note type can cancel at the ${stage} stage without changing a note`, async () => {
+    test(`Designate type can cancel at the ${stage} stage without changing a note`, async () => {
         const env = await designationHost({ interactiveDesignation: true, options: { updateFileLocation: false } });
         const original = structuredClone(env.frontmatter);
         const completion = openFileMenu(env, env.file).noteTypes.find(item => item.title === "project").callback();
@@ -72,7 +72,7 @@ for (const stage of ["configuration", "properties"]) {
 }
 
 for (const cancel of ["configuration", "preview", "none"]) {
-    test(`folder Note type previews its descendants and designates only checked notes (cancel: ${cancel})`, async () => {
+    test(`folder Designate type previews its descendants and designates only checked notes (cancel: ${cancel})`, async () => {
         const env = await designationHost({ path: "scope/note.md", schemas });
         const folder = env.app.vault.getAbstractFileByPath("scope");
         const nested = new folder.constructor("scope/nested");
@@ -130,7 +130,7 @@ for (const cancel of ["configuration", "preview", "none"]) {
 }
 
 for (const submenus of [true, false]) {
-    test(`root Note type uses the vault scope (submenus: ${submenus})`, async () => {
+    test(`root Designate type uses the vault scope (submenus: ${submenus})`, async () => {
         const env = await designationHost();
         const root = env.app.vault.getRoot();
         root.path = "/";
@@ -145,7 +145,7 @@ for (const submenus of [true, false]) {
 }
 
 for (const folder of [false, true]) {
-    test(`Note type refreshes on opening and refuses a removed type (${folder ? "folder" : "file"})`, async () => {
+    test(`Designate type refreshes on opening and refuses a removed type (${folder ? "folder" : "file"})`, async () => {
         const env = await designationHost();
         const target = folder ? env.app.vault.getAbstractFileByPath("inbox") : env.file;
         const originalMenu = openFileMenu(env, target);
@@ -161,7 +161,7 @@ for (const folder of [false, true]) {
         assert.deepEqual(openFileMenu(env, target).noteTypes.map(item => item.title), ["new", "old", "project"]);
     });
 
-    test(`Note type is disabled without types and opening the ${folder ? "folder" : "file"} menu stays quiet`, async () => {
+    test(`Designate type is disabled without types and opening the ${folder ? "folder" : "file"} menu stays quiet`, async () => {
         const env = await designationHost({ schemas: {} });
         const { noteTypeGroup, noteTypes, actions } = openFileMenu(env, folder ? env.app.vault.getAbstractFileByPath("inbox") : env.file);
         assert.equal(noteTypeGroup.disabled, true);
