@@ -1,29 +1,36 @@
 import { App, Notice } from "obsidian";
-import { TypedNoteWorkflowsSettings, NoteTypeAssignmentOptions } from "../types";
+import { TypedNoteWorkflowsSettings, NoteTypeDesignationOptions } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
 import { NotePropertiesService } from "../services/NotePropertiesService";
-import { BulkAssignNoteTypeModal } from "../modals/BulkAssignNoteTypeModal";
+import { BulkDesignateNoteTypeModal } from "../modals/BulkDesignateNoteTypeModal";
 import {
-    BulkAssignPreviewModal,
+    BulkDesignatePreviewModal,
     FilePreviewEntry,
-} from "../modals/BulkAssignPreviewModal";
+} from "../modals/BulkDesignatePreviewModal";
 import { TypedNoteUpdateService } from "../services/TypedNoteUpdateService";
 import { collectFiles } from "./VaultCurationCommand";
 
-/** Preview a scoped set of notes, then apply the same assignment policy as the single-note command. */
-export async function bulkAssignNoteType(
+/** Preview a scoped set of notes, then apply the same designation policy as the single-note command. */
+export async function bulkDesignateNoteType(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService,
     notePropertiesService: NotePropertiesService,
-    directory: string = ""
+    directory: string = "",
+    selectedNoteType?: string
 ): Promise<void> {
     // ── Step 1: type names ────────────────────────────────────────────────────
     const noteTypeNames = noteTypeService.getAvailableNoteTypeNames();
     if (!noteTypeNames || noteTypeNames.length === 0) return;
+    if (selectedNoteType !== undefined && !noteTypeNames.includes(selectedNoteType)) {
+        new Notice(`Note type "${selectedNoteType}" is no longer available.`);
+        return;
+    }
 
     // ── Step 2: configuration modal ───────────────────────────────────────────
-    const configModal = new BulkAssignNoteTypeModal(app, settings, noteTypeNames, { directory });
+    const configModal = new BulkDesignateNoteTypeModal(app, settings, noteTypeNames, {
+        directory, targetNoteType: selectedNoteType ?? noteTypeNames[0],
+    });
     const opts = await configModal.openAndGetValue();
     if (!opts) return;
 
@@ -61,7 +68,7 @@ export async function bulkAssignNoteType(
     });
 
     // ── Step 5: preview / selection modal ─────────────────────────────────────
-    const previewModal = new BulkAssignPreviewModal(
+    const previewModal = new BulkDesignatePreviewModal(
         app,
         entries,
         opts.targetNoteType
@@ -71,13 +78,13 @@ export async function bulkAssignNoteType(
 
     // ── Step 6: execute ───────────────────────────────────────────────────────
     new Notice(
-        `Assigning note type "${opts.targetNoteType}" to ` +
+        `Designating note type "${opts.targetNoteType}" to ` +
             `${previewResult.selectedFiles.length} file(s)…`
     );
 
-    const totals = { assigned: 0, cleaned: 0, sorted: 0, reshelved: 0, skipped: 0, errors: 0 };
+    const totals = { designated: 0, cleaned: 0, sorted: 0, reshelved: 0, skipped: 0, errors: 0 };
 
-    const options: NoteTypeAssignmentOptions = {
+    const options: NoteTypeDesignationOptions = {
         targetNoteType: opts.targetNoteType,
         updateFileLocation: opts.runReshelve,
         autoRename: opts.autoRename,
@@ -90,14 +97,14 @@ export async function bulkAssignNoteType(
     const typedNoteUpdates = new TypedNoteUpdateService(app, settings, noteTypeService, notePropertiesService);
     for (const file of previewResult.selectedFiles) {
         try {
-            const result = await typedNoteUpdates.assignNoteType(file, options);
+            const result = await typedNoteUpdates.designateNoteType(file, options);
             if (!result) { totals.skipped++; continue; }
-            totals.assigned++;
+            totals.designated++;
             if (opts.runClean) totals.cleaned++;
             if (opts.runSort) totals.sorted++;
             if (result.moved) totals.reshelved++;
         } catch (err) {
-            console.error(`[bulk-assign-note-type] Error on ${file.path}:`, err);
+            console.error(`[bulk-designate-note-type] Error on ${file.path}:`, err);
             totals.errors++;
         }
     }
@@ -108,7 +115,7 @@ export async function bulkAssignNoteType(
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function buildSummary(totals: {
-    assigned: number;
+    designated: number;
     cleaned: number;
     sorted: number;
     reshelved: number;
@@ -116,7 +123,7 @@ function buildSummary(totals: {
     errors: number;
 }): string {
     const parts: string[] = [
-        `Assigned note type to ${totals.assigned} file(s)`,
+        `Designated note type to ${totals.designated} file(s)`,
     ];
     if (totals.cleaned) parts.push(`cleaned ${totals.cleaned}`);
     if (totals.sorted && !totals.cleaned) parts.push(`sorted ${totals.sorted}`);

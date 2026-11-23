@@ -194,7 +194,7 @@ export class NoteTypeRenameService {
             }
         };
         const config = this.settings as unknown as Record<string, unknown>;
-        if (this.settings.noteTypeAssignment.targetNoteType === oldName) add(own, config, "noteTypeAssignment", { ...this.settings.noteTypeAssignment, targetNoteType: newName });
+        if (this.settings.noteTypeDesignation.targetNoteType === oldName) add(own, config, "noteTypeDesignation", { ...this.settings.noteTypeDesignation, targetNoteType: newName });
         // Only exact, anchored literal patterns can be migrated without interpreting
         // arbitrary regular expressions or Liquid/JavaScript code.
         for (const key of ["pathMappings", "filenameMappings"] as const) {

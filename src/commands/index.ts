@@ -37,6 +37,6 @@ export { renameNoteType } from "./RenameNoteTypeCommand";
 
 export { copyPropertiesFrom } from "./CopyPropertiesFromCommand";
 
-export { bulkAssignNoteType } from "./BulkAssignNoteTypeCommand";
+export { bulkDesignateNoteType } from "./BulkDesignateNoteTypeCommand";
 
-export { assignNoteType } from "./AssignNoteTypeCommand";
+export { designateNoteType } from "./DesignateNoteTypeCommand";

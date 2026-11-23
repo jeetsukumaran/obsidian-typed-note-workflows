@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
 import yaml from "js-yaml";
-import { assignmentHost } from "./helpers/assignment-host.mjs";
+import { designationHost } from "./helpers/designation-host.mjs";
 
 const field = (name, type = "Input", extra = {}) => ({ name, id: name, type, ...extra });
 const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
@@ -18,7 +18,7 @@ async function until(check) {
     assert.fail("Editor did not reach the expected state");
 }
 async function open(options = {}) {
-    const env = await assignmentHost({ interactiveAssignment: true, source: "fileclass", runtime,
+    const env = await designationHost({ interactiveDesignation: true, source: "fileclass", runtime,
         options: { updateFileLocation: false, removeProperties: "never", ...options.options }, ...options });
     const first = env.open();
     first.click("Review properties");
@@ -31,11 +31,11 @@ async function open(options = {}) {
     return { env, modal, completion: first.completion };
 }
 async function save(modal) {
-    click(modal, "Assign note type");
+    click(modal, "Designate note type");
     await until(() => !modal.saving);
 }
 
-test("assignment editor prefills existing data and supplies typed defaults only for absent properties", async () => {
+test("designation editor prefills existing data and supplies typed defaults only for absent properties", async () => {
     const original = { fileClass: "old", title: "Old title", summary: "First\nSecond", labels: ["one, two", "three"],
         number: 0, enabled: false, emptyDate: "", day: "2024/05/06", nullable: null, status: "Legacy choice", choices: ["Option B"],
         details: { nested: "Existing nested", hidden: "Keep hidden" },
@@ -169,7 +169,7 @@ test("saved file links preselect candidates and edited links use the final desti
     assert.deepEqual(calls[0], ["refs.base", undefined, "inbox/20240102T0304--old-name.md"]);
 });
 
-for (const action of ["cancel", "close"]) test(`${action} in the property editor cancels the entire assignment`, async () => {
+for (const action of ["cancel", "close"]) test(`${action} in the property editor cancels the entire designation`, async () => {
     const { env, modal, completion } = await open({ options: { removeProperties: "all" } });
     const original = structuredClone(env.frontmatter);
     control(modal, "title").change("Should not save");

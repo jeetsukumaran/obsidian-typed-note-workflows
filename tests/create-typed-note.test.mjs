@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
 import yaml from "js-yaml";
-import { assignmentHost } from "./helpers/assignment-host.mjs";
+import { designationHost } from "./helpers/designation-host.mjs";
 import { openFileMenu } from "./helpers/file-menu.mjs";
 
 const field = (name, type = "Input", extra = {}) => ({ name, id: name, type, ...extra });
@@ -22,7 +22,7 @@ async function until(check) {
 }
 
 async function open(options = {}, folderPath, submenus = true) {
-    const env = await assignmentHost({ source: "fileclass", schemas: { project: { fields: [] } }, runtime, ...options });
+    const env = await designationHost({ source: "fileclass", schemas: { project: { fields: [] } }, runtime, ...options });
     env.classes.StringSuggesterModal.prototype.openAndGetValue = async () => "project";
     let create = env.plugin.commands.get("create-new-typed-note");
     if (folderPath !== undefined) {

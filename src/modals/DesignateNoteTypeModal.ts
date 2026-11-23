@@ -1,17 +1,17 @@
 import { App, Modal, Setting } from "obsidian";
-import { NoteTypeAssignmentOptions } from "../types";
+import { NoteTypeDesignationOptions } from "../types";
 
-/** Options for assigning the active note to a selected note type. */
-export class AssignNoteTypeModal extends Modal {
-    private options: NoteTypeAssignmentOptions;
+/** Options for designating the selected note's type. */
+export class DesignateNoteTypeModal extends Modal {
+    private options: NoteTypeDesignationOptions;
     private submitted = false;
-    private onSubmit: ((options: NoteTypeAssignmentOptions | null) => void) | null = null;
+    private onSubmit: ((options: NoteTypeDesignationOptions | null) => void) | null = null;
 
     constructor(
         app: App,
         private noteTypeNames: string[],
         private filePath: string,
-        defaults: NoteTypeAssignmentOptions
+        defaults: NoteTypeDesignationOptions
     ) {
         super(app);
         this.options = { ...defaults };
@@ -20,7 +20,7 @@ export class AssignNoteTypeModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.createEl("h2", { text: "Assign note type" });
+        contentEl.createEl("h2", { text: "Designate note type" });
         contentEl.createEl("p", { text: this.filePath, cls: "setting-item-description" });
 
         new Setting(contentEl)
@@ -66,7 +66,7 @@ export class AssignNoteTypeModal extends Modal {
                 .addOption("all", "Even if not empty")
                 .addOption("never", "Never: preserve all properties")
                 .setValue(this.options.removeProperties)
-                .onChange(value => { this.options.removeProperties = value as NoteTypeAssignmentOptions["removeProperties"]; }));
+                .onChange(value => { this.options.removeProperties = value as NoteTypeDesignationOptions["removeProperties"]; }));
 
         let positionRow: Setting;
         new Setting(contentEl)
@@ -77,7 +77,7 @@ export class AssignNoteTypeModal extends Modal {
                 .addOption("none", "Do not sort")
                 .setValue(this.options.sortMode)
                 .onChange(value => {
-                    this.options.sortMode = value as NoteTypeAssignmentOptions["sortMode"];
+                    this.options.sortMode = value as NoteTypeDesignationOptions["sortMode"];
                     positionRow.settingEl.toggle(value === "none");
                 }));
         positionRow = new Setting(contentEl)
@@ -87,7 +87,7 @@ export class AssignNoteTypeModal extends Modal {
                 .addOption("append", "Appended")
                 .addOption("prepend", "Prepended")
                 .setValue(this.options.newPropertiesPosition)
-                .onChange(value => { this.options.newPropertiesPosition = value as NoteTypeAssignmentOptions["newPropertiesPosition"]; }));
+                .onChange(value => { this.options.newPropertiesPosition = value as NoteTypeDesignationOptions["newPropertiesPosition"]; }));
         positionRow.settingEl.toggle(this.options.sortMode === "none");
 
         new Setting(contentEl)
@@ -108,7 +108,7 @@ export class AssignNoteTypeModal extends Modal {
         }
     }
 
-    openAndGetValue(): Promise<NoteTypeAssignmentOptions | null> {
+    openAndGetValue(): Promise<NoteTypeDesignationOptions | null> {
         return new Promise(resolve => {
             this.onSubmit = resolve;
             this.open();

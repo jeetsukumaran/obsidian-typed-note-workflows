@@ -5,7 +5,7 @@ import {
     CleanupAnalysis,
     CleanupStats,
     MissingPropertiesMode,
-    NoteTypeAssignmentOptions,
+    NoteTypeDesignationOptions,
     NoteTypePropertyInfo,
     SchemaResolution,
     DEFAULT_CLEANUP_OPTIONS,
@@ -68,16 +68,16 @@ export class NotePropertiesService {
     }
 
     /** Explicit deletions are limited to legacy properties outside the applicable schema. */
-    canDeleteAssignmentProperty(name: string, resolution: SchemaResolution, options: NoteTypeAssignmentOptions): boolean {
+    canDeleteDesignationProperty(name: string, resolution: SchemaResolution, options: NoteTypeDesignationOptions): boolean {
         return resolution.schemaComplete && resolution.noteTypeInfo !== null &&
             !resolution.noteTypeInfo.definedProperties.has(name) && !resolution.protectedProperties.has(name) &&
             !(options.updateFileLocation && options.autoRename && name === this.settings.propertyNames.title);
     }
 
     /** Plan against the selected note type and the final location, retaining contextual classes. */
-    async prepareNoteTypeAssignment(
+    async prepareNoteTypeDesignation(
         file: TFile,
-        options: NoteTypeAssignmentOptions,
+        options: NoteTypeDesignationOptions,
         destination = file.path,
         original?: Record<string, unknown>,
         suppliedTitle?: string,
@@ -100,7 +100,7 @@ export class NotePropertiesService {
         let removed = 0;
         const removeProperty = (key: string, value: unknown): boolean => !protectedProperties.has(key) && !noteTypeInfo.definedProperties.has(key) &&
             (options.removeProperties === "all" || (options.removeProperties === "empty" && isEmptyValue(value)) ||
-                (deletedProperties.has(key) && this.canDeleteAssignmentProperty(key, resolution, options)));
+                (deletedProperties.has(key) && this.canDeleteDesignationProperty(key, resolution, options)));
         const retained = Object.entries(original).filter(([key, value]) => {
             const remove = removeProperty(key, Object.prototype.hasOwnProperty.call(edits, key) ? edits[key] : value);
             if (remove) removed++;
@@ -161,7 +161,7 @@ export class NotePropertiesService {
         }
     }
 
-    /** Insert defaults and arrange properties for both insertion and note type assignment. */
+    /** Insert defaults and arrange properties for both insertion and note type designation. */
     private insertProperties(
         fm: Record<string, unknown>,
         defaults: Map<string, unknown>,

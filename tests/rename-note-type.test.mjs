@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assignmentHost } from "./helpers/assignment-host.mjs";
+import { designationHost } from "./helpers/designation-host.mjs";
 import { openFileMenu } from "./helpers/file-menu.mjs";
 
 const body = "# Keep body\nold is ordinary text, with [[links]] and code.\n";
@@ -10,7 +10,7 @@ const definition = { fields: [{ id: "a", name: "old", type: "Input", options: { 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 async function host({ source = "none", settings = {}, providerSettings = {}, files = {}, active = "notes/one.md", hooks = {} } = {}) {
-    const env = await assignmentHost({ source, settings, providerSettings });
+    const env = await designationHost({ source, settings, providerSettings });
     const TFile = env.file.constructor;
     const TFolder = env.app.vault.getAbstractFileByPath("types").constructor;
     const all = new Map();
@@ -104,7 +104,7 @@ async function host({ source = "none", settings = {}, providerSettings = {}, fil
 for (const source of ["none", "fileclass", "metadata-menu"]) {
     test(`${source}: registered rename command migrates schema, every declaration, and settings`, async () => {
         const env = await host({ source, providerSettings: { globalFileClass: "old", fileClassQueries: [{ id: "q", fileClassName: "old", query: "dv.pages()" }] },
-            settings: { noteTypeAssignment: { targetNoteType: "old" }, pathMappings: [["^old$", "same/folder"], ["^(.+)$", "content/$1"]], filenameMappings: [["^old$", "{{ title }}"]] },
+            settings: { noteTypeDesignation: { targetNoteType: "old" }, pathMappings: [["^old$", "same/folder"], ["^(.+)$", "content/$1"]], filenameMappings: [["^old$", "{{ title }}"]] },
             files: {
                 "types/child.md": { extends: "old", fields: [] },
                 "types/parent.md": { fields: [], savedViews: [{ name: "old", children: ["old", "other"], filters: "old" }] },
@@ -129,7 +129,7 @@ for (const source of ["none", "fileclass", "metadata-menu"]) {
         assert.ok(!env.writes.includes("other/unchanged.md"));
         assert.ok(!env.writes.includes("no-type.md"));
         for (const text of env.texts.values()) assert.ok(text.endsWith(body));
-        assert.equal(env.saved.noteTypeAssignment.targetNoteType, "new");
+        assert.equal(env.saved.noteTypeDesignation.targetNoteType, "new");
         assert.deepEqual(env.saved.pathMappings, [["^new$", "same/folder"], ["^(.+)$", "content/$1"]]);
         assert.deepEqual(env.saved.filenameMappings, [["^new$", "{{ title }}"]]);
         if (env.provider) {
@@ -214,11 +214,11 @@ test("failure in a later note restores earlier properties and schema filename", 
 test("backend save failure restores both backends' live settings and persisted settings", async () => {
     for (const source of ["fileclass", "metadata-menu"]) {
         const hooks = { saveProvider() { delete hooks.saveProvider; throw new Error("Settings write failed"); } };
-        const env = await host({ source, hooks, settings: { noteTypeAssignment: { targetNoteType: "old" } }, providerSettings: { globalFileClass: "old", fileClassQueries: [{ fileClassName: "old" }] } });
+        const env = await host({ source, hooks, settings: { noteTypeDesignation: { targetNoteType: "old" } }, providerSettings: { globalFileClass: "old", fileClassQueries: [{ fileClassName: "old" }] } });
         const dialog = await env.open(); await dialog.submit();
         assert.match(dialog.modal.status.text, /Settings write failed.*rolled back/);
         env.assertOriginal();
-        assert.equal(env.saved.noteTypeAssignment.targetNoteType, "old");
+        assert.equal(env.saved.noteTypeDesignation.targetNoteType, "old");
         assert.equal(env.provider.settings.globalFileClass, "old");
         assert.equal(env.providerSaves.at(-1).globalFileClass, "old");
         if (source === "metadata-menu") assert.equal(env.provider.settings.fileClassQueries[0].fileClassName, "old");
@@ -242,7 +242,7 @@ test("unrelated concurrent properties and link updates survive migration", async
     assert.deepEqual(env.read("notes/one.md"), { fileClass: "new", title: "Keep title", newProperty: "concurrent", link: "[[types/new]]" });
 });
 
-test("concurrent reassignment is preserved and stops the rename", async () => {
+test("concurrent redesignation is preserved and stops the rename", async () => {
     const hooks = {};
     const env = await host({ hooks });
     hooks.beforeWrite = () => { delete hooks.beforeWrite; env.put("notes/one.md", { fileClass: "different" }); };

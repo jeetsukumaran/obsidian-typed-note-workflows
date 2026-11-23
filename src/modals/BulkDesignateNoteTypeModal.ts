@@ -3,37 +3,36 @@ import { TypedNoteWorkflowsSettings } from "../types";
 import { addFileScopeSettings, FileScopeOptions } from "./FileScopeSettings";
 
 /**
- * Options collected from the bulk-assign-note-type configuration modal
+ * Options collected from the bulk-designate-note-type configuration modal
  */
-export interface BulkAssignNoteTypeOptions extends FileScopeOptions {
+export interface BulkDesignateNoteTypeOptions extends FileScopeOptions {
     /** The note type name to write into the note type property of every matched file */
     targetNoteType: string;
-    /** Run clean-properties after assigning the note type */
+    /** Run clean-properties after designating the note type */
     runClean: boolean;
     /** Clean mode */
     cleanMode: "standard" | "strict";
-    /** Run sort-properties after assigning (and optionally cleaning) the note type */
+    /** Run sort-properties after designating (and optionally cleaning) the note type */
     runSort: boolean;
     /** Sort mode */
     sortMode: "schema" | "alphabetical";
-    /** Move files to match their new note type after assigning. */
+    /** Move files to match their new note type after designating. */
     runReshelve: boolean;
     /** Apply filename rules when reshelving; false preserves the current filename. */
     autoRename: boolean;
 }
 
 /**
- * Configuration modal for the "Bulk assign note type" command.
+ * Configuration modal for the "Bulk designate note type" command.
  *
- * Collects the target note type, file scope / filters, and optional post-assign
- * operations (clean, sort, reshelve), including whether reshelving renames files.
+ * Collects the target note type, file scope / filters, and optional operations after designation (clean, sort, reshelve), including whether reshelving renames files.
  *
- * On confirm the modal resolves with a {@link BulkAssignNoteTypeOptions} via
+ * On confirm the modal resolves with a {@link BulkDesignateNoteTypeOptions} via
  * `openAndGetValue()`; on cancel it resolves with null.
  */
-export class BulkAssignNoteTypeModal extends Modal {
-    private options: BulkAssignNoteTypeOptions;
-    private onSubmit: ((opts: BulkAssignNoteTypeOptions | null) => void) | null = null;
+export class BulkDesignateNoteTypeModal extends Modal {
+    private options: BulkDesignateNoteTypeOptions;
+    private onSubmit: ((opts: BulkDesignateNoteTypeOptions | null) => void) | null = null;
     private submitted = false;
     private errorEl: HTMLElement | null = null;
 
@@ -41,7 +40,7 @@ export class BulkAssignNoteTypeModal extends Modal {
         app: App,
         private settings: TypedNoteWorkflowsSettings,
         private noteTypeNames: string[],
-        defaults?: Partial<BulkAssignNoteTypeOptions>
+        defaults?: Partial<BulkDesignateNoteTypeOptions>
     ) {
         super(app);
         this.options = {
@@ -63,11 +62,11 @@ export class BulkAssignNoteTypeModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.createEl("h2", { text: "Bulk assign note type" });
+        contentEl.createEl("h2", { text: "Bulk designate note type" });
 
         // ── Note type ─────────────────────────────────────────────────────────────
 
-        contentEl.createEl("h3", { text: "Note type to assign" });
+        contentEl.createEl("h3", { text: "Note type to designate" });
 
         new Setting(contentEl)
             .setName("Note type")
@@ -85,15 +84,15 @@ export class BulkAssignNoteTypeModal extends Modal {
 
         addFileScopeSettings(contentEl, this.app, this.options);
 
-        // ── Post-assign operations ────────────────────────────────────────────
+        // ── After designation ────────────────────────────────────────────
 
-        contentEl.createEl("h3", { text: "Post-assign operations" });
+        contentEl.createEl("h3", { text: "After designation" });
 
         let cleanModeRow: Setting;
         new Setting(contentEl)
             .setName("Clean properties")
             .setDesc(
-                "Remove empty / undefined properties and add missing schema properties after assigning the note type"
+                "Remove empty / undefined properties and add missing schema properties after designating the note type"
             )
             .addToggle((toggle) =>
                 toggle
@@ -124,7 +123,7 @@ export class BulkAssignNoteTypeModal extends Modal {
         let sortModeRow: Setting;
         new Setting(contentEl)
             .setName("Sort properties")
-            .setDesc("Reorder properties after assigning the note type")
+            .setDesc("Reorder properties after designating the note type")
             .addToggle((toggle) =>
                 toggle
                     .setValue(this.options.runSort)
@@ -202,7 +201,7 @@ export class BulkAssignNoteTypeModal extends Modal {
         }
     }
 
-    openAndGetValue(): Promise<BulkAssignNoteTypeOptions | null> {
+    openAndGetValue(): Promise<BulkDesignateNoteTypeOptions | null> {
         return new Promise((resolve) => {
             this.onSubmit = resolve;
             this.open();

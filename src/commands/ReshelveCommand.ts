@@ -8,7 +8,7 @@ import { ReshelveModal } from "../modals/ReshelveModal";
 
 /**
  * Move/rename the selected or active file based on its note type and title properties.
- * TypedNoteUpdateService also implements relocation for curation and reassignment.
+ * TypedNoteUpdateService also implements relocation for curation and redesignation.
  */
 export async function reshelveTypedNote(
     app: App,

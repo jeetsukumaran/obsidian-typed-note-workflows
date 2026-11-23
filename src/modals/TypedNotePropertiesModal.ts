@@ -14,7 +14,7 @@ export interface TypedNoteFormDraft<Result> {
     save(): Promise<Result>;
 }
 
-/** Shared property editing and validation for creation and note type reassignment. */
+/** Shared property editing and validation for creation and note type redesignation. */
 export class TypedNotePropertiesModal<Result> extends Modal {
     private resolve: ((result: Result | null) => void) | null = null;
     private result: Result | null = null;

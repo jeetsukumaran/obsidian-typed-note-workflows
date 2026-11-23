@@ -1,5 +1,5 @@
 import { App, TFile, normalizePath } from "obsidian";
-import { NoteTypeAssignmentOptions, TypedNoteWorkflowsSettings } from "../types";
+import { NoteTypeDesignationOptions, TypedNoteWorkflowsSettings } from "../types";
 import { InputModal } from "../modals/InputModal";
 import { NotePropertiesService, PreparedPropertiesEdit } from "./NotePropertiesService";
 import { NoteTypeService } from "./NoteTypeService";
@@ -49,28 +49,28 @@ export class TypedNoteUpdateService {
     }
 
     /** Reconcile the destination schema and relocate using the same operation as reshelving. */
-    assignNoteType(file: TFile, options: NoteTypeAssignmentOptions): Promise<TypedNoteUpdateResult | null> {
+    designateNoteType(file: TFile, options: NoteTypeDesignationOptions): Promise<TypedNoteUpdateResult | null> {
         return this.update(file, {
             autoRename: options.updateFileLocation && options.autoRename,
             autoReshelve: options.updateFileLocation && options.autoReshelve,
         }, (destination, original, suppliedTitle) =>
-            this.noteProperties.prepareNoteTypeAssignment(file, options, destination, original, suppliedTitle));
+            this.noteProperties.prepareNoteTypeDesignation(file, options, destination, original, suppliedTitle));
     }
 
     /** The interactive editor supplies values; relocation and property policy stay here. */
-    planAssignment(file: TFile, options: NoteTypeAssignmentOptions, original: Record<string, unknown>,
+    planDesignation(file: TFile, options: NoteTypeDesignationOptions, original: Record<string, unknown>,
         edits: (destination: string) => Record<string, unknown>, deletedProperties: ReadonlySet<string> = new Set()): Promise<PlannedTypedNoteUpdate> {
         return this.plan(file, original, {
             autoRename: options.updateFileLocation && options.autoRename,
             autoReshelve: options.updateFileLocation && options.autoReshelve,
-        }, destination => this.noteProperties.prepareNoteTypeAssignment(file, options, destination, original, undefined, edits(destination), deletedProperties));
+        }, destination => this.noteProperties.prepareNoteTypeDesignation(file, options, destination, original, undefined, edits(destination), deletedProperties));
     }
 
     /** Return null on title cancellation, before modifying the note or creating folders. */
     private async update(file: TFile, location: LocationOptions, prepare: PrepareProperties): Promise<TypedNoteUpdateResult | null> {
         const sourcePath = file.path;
         const original = await this.noteProperties.readProperties(file);
-        // Validate assignment schemas before asking for input.
+        // Validate designation schemas before asking for input.
         let prepared = await prepare(sourcePath, original);
         let suppliedTitle: string | undefined;
         const currentTitle = original[this.settings.propertyNames.title];

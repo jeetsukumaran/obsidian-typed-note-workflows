@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers";
-import { assignmentHost as host } from "./helpers/assignment-host.mjs";
-const assignmentHost = options => host({ interactiveAssignment: true, ...options });
+import { designationHost as host } from "./helpers/designation-host.mjs";
+const designationHost = options => host({ interactiveDesignation: true, ...options });
 
 const frontmatter = { fileClass: "project", created: "2024-01-02T03:04:00", keep: ["Existing value"] };
 const reshelve = env => env.reshelve();
@@ -34,7 +34,7 @@ async function openPrompt(env, completion = reshelve(env)) {
 for (const [label, title] of [["missing", undefined], ["null", null], ["empty", ""], ["whitespace", " \t "]]) {
     test(`reshelve prompts when the title is ${label} and defaults to the current basename`, async () => {
         const original = { ...frontmatter, ...(title === undefined ? {} : { title }) };
-        const env = await assignmentHost({ frontmatter: original, path: "inbox/foo-bar.md" });
+        const env = await designationHost({ frontmatter: original, path: "inbox/foo-bar.md" });
         const prompt = await openPrompt(env);
         assert.equal(prompt.input.inputEl.value, "foo-bar");
         assert.deepEqual(env.frontmatter, original);
@@ -49,7 +49,7 @@ for (const [label, title] of [["missing", undefined], ["null", null], ["empty", 
 }
 
 test("reshelve uses the entered title for properties, filename, and folder templates", async () => {
-    const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md", settings: {
+    const env = await designationHost({ frontmatter, path: "inbox/foo-bar.md", settings: {
         pathMappings: [["^project$", "content/{{ title }}"]],
     } });
     const prompt = await openPrompt(env);
@@ -62,7 +62,7 @@ test("reshelve uses the entered title for properties, filename, and folder templ
 
 for (const action of ["Cancel", "close", "empty submission"]) {
     test(`${action} skips reshelving without changing the note`, async () => {
-        const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md" });
+        const env = await designationHost({ frontmatter, path: "inbox/foo-bar.md" });
         const prompt = await openPrompt(env);
         if (action === "close") prompt.modal.close();
         else if (action === "empty submission") { prompt.input.inputEl.value = "  "; prompt.click("OK"); }
@@ -78,7 +78,7 @@ for (const action of ["Cancel", "close", "empty submission"]) {
 }
 
 test("reshelve uses the configured title property and preserves a real title", async () => {
-    const env = await assignmentHost({ frontmatter: { ...frontmatter, title: "Unrelated title", heading: "" },
+    const env = await designationHost({ frontmatter: { ...frontmatter, title: "Unrelated title", heading: "" },
         path: "inbox/foo-bar.md", settings: { propertyNames: { title: "heading", type: "" } },
     });
     const prompt = await openPrompt(env);
@@ -92,7 +92,7 @@ test("reshelve uses the configured title property and preserves a real title", a
 });
 
 test("reshelve does not prompt or write properties when the title is present", async () => {
-    const env = await assignmentHost({ frontmatter: { ...frontmatter, title: "Existing title" }, path: "inbox/foo-bar.md" });
+    const env = await designationHost({ frontmatter: { ...frontmatter, title: "Existing title" }, path: "inbox/foo-bar.md" });
     await reshelve(env);
     assert.equal(env.modals.filter(modal => modal instanceof env.classes.InputModal).length, 0);
     assert.equal(env.writes.length, 0);
@@ -100,7 +100,7 @@ test("reshelve does not prompt or write properties when the title is present", a
 });
 
 test("reshelve does not overwrite properties edited while the title prompt was open", async () => {
-    const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md" });
+    const env = await designationHost({ frontmatter, path: "inbox/foo-bar.md" });
     const prompt = await openPrompt(env);
     await env.app.fileManager.processFrontMatter(env.file, current => { current.title = "Written elsewhere"; });
     prompt.click("OK");
@@ -112,7 +112,7 @@ test("reshelve does not overwrite properties edited while the title prompt was o
 });
 
 test("vault curation also prompts before reshelving a note without a title", async () => {
-    const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md" });
+    const env = await designationHost({ frontmatter, path: "inbox/foo-bar.md" });
     env.classes.VaultCurationModal.prototype.openAndGetValue = async () => ({
         directory: "inbox", recursive: true, includePattern: "", excludePattern: "",
         addMissingProperties: false, removeProperties: "never", purgeEmptyProperties: false,
@@ -126,22 +126,22 @@ test("vault curation also prompts before reshelving a note without a title", asy
     assert.match(env.notices.at(-1), /reshelved 1/);
 });
 
-function startAssignment(env, bulk) {
-    if (!bulk) return env.assign();
-    env.classes.BulkAssignNoteTypeModal.prototype.openAndGetValue = async () => ({
+function startDesignation(env, bulk) {
+    if (!bulk) return env.designate();
+    env.classes.BulkDesignateNoteTypeModal.prototype.openAndGetValue = async () => ({
         targetNoteType: "project", directory: "inbox", recursive: true, includePattern: "", excludePattern: "",
         runClean: true, cleanMode: "strict", runSort: true, sortMode: "schema", runReshelve: true, autoRename: true,
     });
-    env.classes.BulkAssignPreviewModal.prototype.openAndGetValue = async () => ({ selectedFiles: [env.file] });
+    env.classes.BulkDesignatePreviewModal.prototype.openAndGetValue = async () => ({ selectedFiles: [env.file] });
     return env.plugin.commands.get("bulk-assign-note-type").callback();
 }
 
-for (const operation of ["reshelve", "reassign"]) {
-    const start = env => operation === "reshelve" ? reshelve(env) : env.assign();
+for (const operation of ["reshelve", "redesignate"]) {
+    const start = env => operation === "reshelve" ? reshelve(env) : env.designate();
     for (const failure of ["folder", "rename", "write"]) {
         test(`${operation}: ${failure} failure preserves the original properties and path`, async () => {
             const original = { ...frontmatter, fileClass: "old" };
-            const env = await assignmentHost({ frontmatter: original, path: "inbox/foo-bar.md", failure });
+            const env = await designationHost({ frontmatter: original, path: "inbox/foo-bar.md", failure });
             const prompt = await openPrompt(env, start(env));
             prompt.click("OK");
             await prompt.completion;
@@ -149,13 +149,13 @@ for (const operation of ["reshelve", "reassign"]) {
             assert.equal(env.file.path, "inbox/foo-bar.md");
             assert.equal(env.writes.length, 0);
             assert.equal(env.renames.length, failure === "write" ? 2 : 0);
-            assert.match(operation === "reassign" ? prompt.error : env.notices.at(-1), operation === "reassign" ? /failed/i : /Could not/);
+            assert.match(operation === "redesignate" ? prompt.error : env.notices.at(-1), operation === "redesignate" ? /failed/i : /Could not/);
         });
     }
     test(`${operation}: a destination collision leaves the entered title and other properties unapplied`, async () => {
         const original = { ...frontmatter, fileClass: "old" };
         const type = operation === "reshelve" ? "old" : "project";
-        const env = await assignmentHost({ frontmatter: original, path: "inbox/foo-bar.md",
+        const env = await designationHost({ frontmatter: original, path: "inbox/foo-bar.md",
             collision: `content/${type}/20240102T0304--foo-bar.md`,
         });
         const prompt = await openPrompt(env, start(env));
@@ -164,34 +164,34 @@ for (const operation of ["reshelve", "reassign"]) {
         assert.deepEqual(env.frontmatter, original);
         assert.equal(env.writes.length, 0);
         assert.equal(env.renames.length, 0);
-        assert.match(operation === "reassign" ? prompt.error : env.notices.at(-1), /Destination already exists/);
+        assert.match(operation === "redesignate" ? prompt.error : env.notices.at(-1), /Destination already exists/);
     });
 }
 
 for (const options of [{ updateFileLocation: false }, { autoRename: false }]) {
-    test(`reassignment does not request a title when renaming is disabled: ${JSON.stringify(options)}`, async () => {
-        const env = await assignmentHost({ frontmatter, path: "inbox/foo-bar.md", options, interactiveAssignment: false });
-        await env.assign();
+    test(`redesignation does not request a title when renaming is disabled: ${JSON.stringify(options)}`, async () => {
+        const env = await designationHost({ frontmatter, path: "inbox/foo-bar.md", options, interactiveDesignation: false });
+        await env.designate();
         assert.equal(env.modals.some(modal => modal instanceof env.classes.InputModal), false);
         assert.equal(env.file.basename, "foo-bar");
         assert.equal(env.frontmatter.fileClass, "project");
     });
 }
 
-test("reassignment saves an explicitly entered custom title even if strict removal excludes it from the schema", async () => {
-    const env = await assignmentHost({ frontmatter: { fileClass: "old", heading: "", remove: "Old data" }, path: "inbox/foo-bar.md",
+test("redesignation saves an explicitly entered custom title even if strict removal excludes it from the schema", async () => {
+    const env = await designationHost({ frontmatter: { fileClass: "old", heading: "", remove: "Old data" }, path: "inbox/foo-bar.md",
         settings: { propertyNames: { title: "heading" } }, schemas: { old: { fields: [] }, project: { fields: [] } },
         options: { removeProperties: "all", addMissingProperties: false },
     });
-    const prompt = await openPrompt(env, env.assign());
+    const prompt = await openPrompt(env, env.designate());
     prompt.click("OK");
     await prompt.completion;
     assert.deepEqual(env.frontmatter, { fileClass: "project", heading: "foo-bar" });
     assert.match(env.file.path, /--foo-bar\.md$/);
 });
 
-test("reassignment retains a new title in the requested property order after destination schema resolution", async () => {
-    const env = await assignmentHost({ frontmatter: { ...frontmatter, fileClass: "old" }, path: "inbox/foo-bar.md",
+test("redesignation retains a new title in the requested property order after destination schema resolution", async () => {
+    const env = await designationHost({ frontmatter: { ...frontmatter, fileClass: "old" }, path: "inbox/foo-bar.md",
         schemas: { old: { fields: [] }, project: { fields: [] }, destination: {
             filesPaths: ["content/project"], fields: [
                 { name: "folderField", type: "Input" }, { name: "title", type: "Input" },
@@ -199,7 +199,7 @@ test("reassignment retains a new title in the requested property order after des
         } },
         options: { removeProperties: "all" },
     });
-    const prompt = await openPrompt(env, env.assign());
+    const prompt = await openPrompt(env, env.designate());
     prompt.click("OK");
     await prompt.completion;
     assert.deepEqual(env.frontmatter, { folderField: "", title: "foo-bar", fileClass: "project" });
@@ -207,12 +207,12 @@ test("reassignment retains a new title in the requested property order after des
 });
 
 for (const bulk of [false, true]) {
-    const command = bulk ? "bulk reassignment" : "reassignment";
+    const command = bulk ? "bulk redesignation" : "redesignation";
     for (const [label, title] of [["missing", undefined], ["null", null], ["empty", ""], ["whitespace", " \t "]]) {
         test(`${command} prompts when the title is ${label} before applying any changes`, async () => {
             const original = { ...frontmatter, fileClass: "old", ...(title === undefined ? {} : { title }) };
-            const env = await assignmentHost({ frontmatter: original, path: "inbox/foo-bar.md" });
-            const prompt = await openPrompt(env, startAssignment(env, bulk));
+            const env = await designationHost({ frontmatter: original, path: "inbox/foo-bar.md" });
+            const prompt = await openPrompt(env, startDesignation(env, bulk));
             assert.equal(prompt.input.inputEl.value, "foo-bar");
             assert.deepEqual(env.frontmatter, original);
             assert.equal(env.renames.length, 0);
@@ -229,8 +229,8 @@ for (const bulk of [false, true]) {
 
     test(`cancelling the title prompt skips the entire ${command}`, async () => {
         const original = { ...frontmatter, fileClass: "old" };
-        const env = await assignmentHost({ frontmatter: original, path: "inbox/foo-bar.md" });
-        const prompt = await openPrompt(env, startAssignment(env, bulk));
+        const env = await designationHost({ frontmatter: original, path: "inbox/foo-bar.md" });
+        const prompt = await openPrompt(env, startDesignation(env, bulk));
         prompt.click("Cancel");
         await prompt.completion;
         assert.deepEqual(env.frontmatter, original);
@@ -239,7 +239,7 @@ for (const bulk of [false, true]) {
         assert.equal(env.renames.length, 0);
         assert.equal(env.folders.length, 0);
         assert.equal(env.errors.length, 0);
-        if (bulk) assert.match(env.notices.at(-1), /Assigned note type to 0 file.*skipped 1/);
-        else assert.equal(env.notices.some(notice => notice.startsWith("Assigned to")), false);
+        if (bulk) assert.match(env.notices.at(-1), /Designated note type to 0 file.*skipped 1/);
+        else assert.equal(env.notices.some(notice => notice.startsWith("Designated to")), false);
     });
 }

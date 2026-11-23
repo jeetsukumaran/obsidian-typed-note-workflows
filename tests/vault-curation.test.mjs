@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assignmentHost, targetSchema } from "./helpers/assignment-host.mjs";
+import { designationHost, targetSchema } from "./helpers/designation-host.mjs";
 
 const original = {
     extra: "keep unless purged", fileClass: "project", title: "Keep title", shared: null,
@@ -28,7 +28,7 @@ const addOnly = { "Purge properties outside schema": "never" };
 const allEmpty = { ...purgeOnly, ...addOnly, "Purge all empty properties": true };
 
 test("bulk properties curation has the requested command name and preserves standard defaults", async () => {
-    const env = await assignmentHost({ frontmatter: original });
+    const env = await designationHost({ frontmatter: original });
     assert.equal(env.plugin.commands.get("curate-vault").name, "Vault: Bulk curate typed note properties");
     const { completion, modal } = open(env);
     assert.equal(modal.contentEl.children.find(child => child.tag === "h2").text, "Bulk curate typed note properties");
@@ -48,7 +48,7 @@ test("bulk properties curation has the requested command name and preserves stan
 
 for (const extension of ["md", "qmd"]) {
     test(`add-only curation preserves every existing value and its order (${extension})`, async () => {
-        const env = await assignmentHost({ frontmatter: original, cachedFrontmatter: { fileClass: "old" }, path: `inbox/note.${extension}` });
+        const env = await designationHost({ frontmatter: original, cachedFrontmatter: { fileClass: "old" }, path: `inbox/note.${extension}` });
         await curate(env, addOnly);
         assert.deepEqual(env.frontmatter, { ...original, zeta: false, alpha: "" });
         assert.deepEqual(Object.keys(env.frontmatter), [...Object.keys(original), "zeta", "alpha"]);
@@ -59,7 +59,7 @@ for (const extension of ["md", "qmd"]) {
 
 for (const mode of ["empty", "all"]) {
     test(`purge-only curation removes ${mode} outside-schema properties without adding defaults`, async () => {
-        const env = await assignmentHost({ frontmatter: original });
+        const env = await designationHost({ frontmatter: original });
         await curate(env, { ...purgeOnly, "Purge properties outside schema": mode });
         const expected = mode === "all" ? { fileClass: "project", title: "Keep title", shared: null }
             : { extra: original.extra, fileClass: "project", title: "Keep title", shared: null,
@@ -72,7 +72,7 @@ for (const mode of ["empty", "all"]) {
 }
 
 test("purge-all-empty removes schema properties and empty collections, retaining zero, false, and populated values", async () => {
-    const env = await assignmentHost({ frontmatter: original });
+    const env = await designationHost({ frontmatter: original });
     await curate(env, allEmpty);
     assert.deepEqual(env.frontmatter, {
         extra: original.extra, fileClass: "project", title: "Keep title",
@@ -82,7 +82,7 @@ test("purge-all-empty removes schema properties and empty collections, retaining
 });
 
 test("adding and purging together never restore empty properties or replace an existing empty value with a default", async () => {
-    const env = await assignmentHost({ frontmatter: { ...original, zeta: null } });
+    const env = await designationHost({ frontmatter: { ...original, zeta: null } });
     await curate(env, { "Purge all empty properties": true });
     assert.deepEqual(env.frontmatter, {
         extra: original.extra, fileClass: "project", title: "Keep title",
@@ -94,7 +94,7 @@ test("adding and purging together never restore empty properties or replace an e
 });
 
 test("add, strict purge, all-empty purge, sorting, and reshelving can run together", async () => {
-    const env = await assignmentHost({ frontmatter: original, path: "inbox/keep.qmd" });
+    const env = await designationHost({ frontmatter: original, path: "inbox/keep.qmd" });
     await curate(env, {
         "Purge properties outside schema": "all", "Purge all empty properties": true,
         "Sort properties": true, "Sort mode": "schema", "Reshelve files": true, "Rename files when reshelving": false,
@@ -107,14 +107,14 @@ test("add, strict purge, all-empty purge, sorting, and reshelving can run togeth
 });
 
 test("sort-only curation retains every value without adding or purging properties", async () => {
-    const env = await assignmentHost({ frontmatter: original });
+    const env = await designationHost({ frontmatter: original });
     await curate(env, { ...purgeOnly, ...addOnly, "Sort properties": true, "Sort mode": "alphabetical" });
     assert.deepEqual(env.frontmatter, original);
     assert.deepEqual(Object.keys(env.frontmatter), Object.keys(original).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })));
 });
 
 test("purging protects an empty note-type property and tags that bind a schema", async () => {
-    const env = await assignmentHost({ source: "fileclass", providerSettings: { fileClassAlias: "kind" },
+    const env = await designationHost({ source: "fileclass", providerSettings: { fileClassAlias: "kind" },
         frontmatter: { kind: "", tags: [], title: "", extra: "remove" }, cachedTags: ["#project"],
         schemas: { project: { ...targetSchema, mapWithTag: true } },
     });
@@ -123,7 +123,7 @@ test("purging protects an empty note-type property and tags that bind a schema",
 });
 
 test("an incomplete schema prevents deletion of unknown properties even with all purges enabled", async () => {
-    const env = await assignmentHost({ frontmatter: original,
+    const env = await designationHost({ frontmatter: original,
         schemas: { project: { ...targetSchema, extends: "missing-parent" } },
     });
     await curate(env, { ...allEmpty, "Purge properties outside schema": "all" });
@@ -133,14 +133,14 @@ test("an incomplete schema prevents deletion of unknown properties even with all
 });
 
 test("a missing schema cannot authorize purging unknown properties", async () => {
-    const env = await assignmentHost({ frontmatter: { fileClass: "missing", empty: "", keep: "value" } });
+    const env = await designationHost({ frontmatter: { fileClass: "missing", empty: "", keep: "value" } });
     await curate(env, { ...allEmpty, "Purge properties outside schema": "all" });
     assert.deepEqual(env.frontmatter, { fileClass: "missing", empty: "", keep: "value" });
     assert.ok(env.notices.some(message => /Unknown properties preserved/.test(message)));
 });
 
 test("purging refuses to overwrite properties edited after the operation was prepared", async () => {
-    const env = await assignmentHost({ frontmatter: original, beforeUpdate: current => ({ ...current, empty: "Written elsewhere" }) });
+    const env = await designationHost({ frontmatter: original, beforeUpdate: current => ({ ...current, empty: "Written elsewhere" }) });
     await curate(env, allEmpty);
     assert.deepEqual(env.frontmatter, { ...original, empty: "Written elsewhere" });
     assert.equal(env.writes.length, 0);
@@ -148,7 +148,7 @@ test("purging refuses to overwrite properties edited after the operation was pre
 });
 
 test("cancelling or submitting no operations leaves notes untouched", async () => {
-    const env = await assignmentHost({ frontmatter: original });
+    const env = await designationHost({ frontmatter: original });
     const { completion, modal } = open(env);
     control(modal, "Add missing schema properties").change(false);
     control(modal, "Purge properties outside schema").change("never");
@@ -162,7 +162,7 @@ test("cancelling or submitting no operations leaves notes untouched", async () =
 });
 
 test("the shared cleanup preview and execution agree when empty schema properties are purged", async () => {
-    const env = await assignmentHost({ frontmatter: { fileClass: "project", title: "", zeta: null } });
+    const env = await designationHost({ frontmatter: { fileClass: "project", title: "", zeta: null } });
     const plan = await env.plugin.notePropertiesService.prepareCleanup(env.file, {
         preserveDefinedProperties: false, removeUndefinedProperties: false, addMissingProperties: true, sortMode: "none",
     });
@@ -175,7 +175,7 @@ test("the shared cleanup preview and execution agree when empty schema propertie
 });
 
 test("bulk properties options respect folder filters and continue after a failed note", async () => {
-    const env = await assignmentHost({ frontmatter: original, path: "inbox/first.md" });
+    const env = await designationHost({ frontmatter: original, path: "inbox/first.md" });
     const folder = env.app.vault.getAbstractFileByPath("inbox");
     const nested = new folder.constructor("inbox/nested");
     const note = new env.file.constructor("inbox/nested/second.qmd");

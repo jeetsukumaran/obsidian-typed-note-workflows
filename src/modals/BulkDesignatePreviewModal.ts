@@ -12,13 +12,13 @@ export interface FilePreviewEntry {
 /**
  * Result handed back to the command when the user confirms.
  */
-export interface BulkAssignPreviewResult {
+export interface BulkDesignatePreviewResult {
     /** The subset of files the user kept selected */
     selectedFiles: TFile[];
 }
 
 /**
- * Preview modal for the "Bulk assign note type" command.
+ * Preview modal for the "Bulk designate note type" command.
  *
  * Shows a scrollable, checkable list of files that will be affected.
  * All files are selected by default; the user can deselect individual files
@@ -28,13 +28,13 @@ export interface BulkAssignPreviewResult {
  * value so the user can identify files that will have their note type changed
  * rather than set for the first time.
  *
- * On confirm, resolves with a {@link BulkAssignPreviewResult} via
+ * On confirm, resolves with a {@link BulkDesignatePreviewResult} via
  * `openAndGetValue()`; on cancel resolves with null.
  */
-export class BulkAssignPreviewModal extends Modal {
+export class BulkDesignatePreviewModal extends Modal {
     /** path → selected */
     private selections: Map<string, boolean>;
-    private onSubmit: ((result: BulkAssignPreviewResult | null) => void) | null =
+    private onSubmit: ((result: BulkDesignatePreviewResult | null) => void) | null =
         null;
     private submitted = false;
 
@@ -51,7 +51,7 @@ export class BulkAssignPreviewModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.createEl("h2", { text: "Preview: bulk assign note type" });
+        contentEl.createEl("h2", { text: "Preview: bulk designate note type" });
 
         const selectedCount = (): number =>
             [...this.selections.values()].filter(Boolean).length;
@@ -89,7 +89,7 @@ export class BulkAssignPreviewModal extends Modal {
         new Setting(contentEl)
             .addButton((btn) =>
                 btn
-                    .setButtonText("Assign")
+                    .setButtonText("Designate")
                     .setCta()
                     .onClick(() => {
                         if (selectedCount() === 0) return;
@@ -119,7 +119,7 @@ export class BulkAssignPreviewModal extends Modal {
         }
     }
 
-    openAndGetValue(): Promise<BulkAssignPreviewResult | null> {
+    openAndGetValue(): Promise<BulkDesignatePreviewResult | null> {
         return new Promise((resolve) => {
             this.onSubmit = resolve;
             this.open();
@@ -130,7 +130,7 @@ export class BulkAssignPreviewModal extends Modal {
 
     private buildSummary(count: number): string {
         return (
-            `${count} of ${this.entries.length} file(s) will be assigned ` +
+            `${count} of ${this.entries.length} file(s) will be designated ` +
             `note type "${this.targetNoteType}".`
         );
     }

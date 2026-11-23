@@ -44,12 +44,12 @@ export interface TypedNoteWorkflowsSettings {
     catalogCtimeProperty: CatalogTimestampProperty;
     /** Configuration for the auto-appended file.mtime column */
     catalogMtimeProperty: CatalogTimestampProperty;
-    /** Last submitted options for assigning a note to a different note type. */
-    noteTypeAssignment: NoteTypeAssignmentOptions;
+    /** Last submitted options for designating a note's type. */
+    noteTypeDesignation: NoteTypeDesignationOptions;
 }
 
-/** Options remembered by the note type assignment dialog. */
-export interface NoteTypeAssignmentOptions {
+/** Options remembered by the note type designation dialog. */
+export interface NoteTypeDesignationOptions {
     targetNoteType: string;
     updateFileLocation: boolean;
     autoRename: boolean;
@@ -202,7 +202,7 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
     catalogRemapDisplayNames: true,
     catalogCtimeProperty: { enabled: true, displayName: "Date file created" },
     catalogMtimeProperty: { enabled: true, displayName: "Date file modified" },
-    noteTypeAssignment: {
+    noteTypeDesignation: {
         targetNoteType: "",
         updateFileLocation: true,
         autoRename: true,

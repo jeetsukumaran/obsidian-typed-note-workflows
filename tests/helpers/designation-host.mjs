@@ -7,7 +7,7 @@ import { build } from "esbuild";
 const require = createRequire(import.meta.url);
 const bundleSource = (await build({
     stdin: {
-        contents: 'export { default } from "./src/main"; export { BulkAssignNoteTypeModal } from "./src/modals/BulkAssignNoteTypeModal"; export { BulkAssignPreviewModal } from "./src/modals/BulkAssignPreviewModal"; export { StringSuggesterModal } from "./src/modals/SuggesterModal"; export { ConfirmModal } from "./src/modals/ConfirmModal"; export { InputModal } from "./src/modals/InputModal"; export { ReshelveModal } from "./src/modals/ReshelveModal"; export { BulkRenameFilesModal } from "./src/modals/BulkRenameFilesModal"; export { VaultCurationModal } from "./src/modals/VaultCurationModal"; export { TypedNotePropertiesModal } from "./src/modals/TypedNotePropertiesModal";',
+        contents: 'export { default } from "./src/main"; export { BulkDesignateNoteTypeModal } from "./src/modals/BulkDesignateNoteTypeModal"; export { BulkDesignatePreviewModal } from "./src/modals/BulkDesignatePreviewModal"; export { StringSuggesterModal } from "./src/modals/SuggesterModal"; export { ConfirmModal } from "./src/modals/ConfirmModal"; export { InputModal } from "./src/modals/InputModal"; export { ReshelveModal } from "./src/modals/ReshelveModal"; export { BulkRenameFilesModal } from "./src/modals/BulkRenameFilesModal"; export { VaultCurationModal } from "./src/modals/VaultCurationModal"; export { TypedNotePropertiesModal } from "./src/modals/TypedNotePropertiesModal";',
         resolveDir: fileURLToPath(new URL("../../", import.meta.url)),
     },
     bundle: true, packages: "external", platform: "node", format: "cjs", write: false,
@@ -39,7 +39,7 @@ export const original = {
     nested: { keep: ["[[Link]]"] },
 };
 
-export async function assignmentHost({
+export async function designationHost({
     frontmatter = original,
     cachedFrontmatter = frontmatter,
     options = {},
@@ -60,12 +60,12 @@ export async function assignmentHost({
     selection = "",
     extraFiles = {},
     runtime = {},
-    interactiveAssignment = false,
+    interactiveDesignation = false,
     basesAdapter = { isBasesAvailable: () => false },
     generateLink = (target, sourcePath, _subpath, alias) => `[[${target.path.replace(/\.md$/, "")}${alias ? `|${alias}` : ""}]]`,
 } = {}) {
     const notices = [], errors = [], writes = [], renames = [], folders = [], saves = [], modals = [], created = [], opened = [];
-    let saved = { noteTypesPath: "types", noteTypeAssignment: { targetNoteType: "project", ...options }, ...settings };
+    let saved = { noteTypesPath: "types", noteTypeDesignation: { targetNoteType: "project", ...options }, ...settings };
     let current = clone(frontmatter);
     const body = "# Body\n\nKeep this text and [[link]].\n";
     class TFile {
@@ -145,13 +145,14 @@ export async function assignmentHost({
     };
 
     class Element {
-        constructor() { this.rows = []; this.children = []; this.visible = true; }
+        constructor() { this.rows = []; this.children = []; this.visible = true; this.listeners = new Map(); }
         empty() { this.rows = []; this.children = []; }
         createEl(tag, props = {}) { const child = Object.assign(new Element(), { tag, ...props }); this.children.push(child); return child; }
         createDiv(props) { return this.createEl("div", props); }
         addClass(value) { this.cls = [this.cls, value].filter(Boolean).join(" "); }
         setText(value) { this.text = value; }
         setAttribute(key, value) { this[key] = value; }
+        addEventListener(event, callback) { this.listeners.set(event, callback); }
         querySelector() { return null; }
         querySelectorAll() { return []; }
         scrollIntoView() {}
@@ -235,7 +236,7 @@ export async function assignmentHost({
     const openEditor = module.exports.TypedNotePropertiesModal.prototype.openAndSave;
     module.exports.TypedNotePropertiesModal.prototype.openAndSave = function () {
         // Policy/relocation tests submit the unchanged draft; editor tests exercise the actual UI.
-        return !interactiveAssignment && this.options.submitLabel === "Assign note type" ? this.draft.save() : openEditor.call(this);
+        return !interactiveDesignation && this.options.submitLabel === "Designate note type" ? this.draft.save() : openEditor.call(this);
     };
     return {
         file, app, notices, errors, writes, renames, folders, saves, modals, body, created, opened, classes: module.exports,
@@ -246,7 +247,7 @@ export async function assignmentHost({
         async reload() { plugin = new module.exports.default(); await plugin.onload(); },
         open() {
             const command = plugin.commands.get("assign-note-type");
-            assert.equal(command?.name, "Note file: Assign type");
+            assert.equal(command?.name, "Note file: Designate type");
             const completion = command.callback();
             const modal = modals.at(-1);
             const row = name => modal.contentEl.rows.find(item => item.name === name);
@@ -263,6 +264,6 @@ export async function assignmentHost({
             modal.contentEl.rows.flatMap(row => row.controls).find(control => control.text === "Reshelve").click();
             return completion;
         },
-        async assign() { const dialog = this.open(); dialog.click("Review properties"); await dialog.completion; },
+        async designate() { const dialog = this.open(); dialog.click("Review properties"); await dialog.completion; },
     };
 }

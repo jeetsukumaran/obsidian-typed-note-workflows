@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import yaml from "js-yaml";
-import { assignmentHost } from "./helpers/assignment-host.mjs";
+import { designationHost } from "./helpers/designation-host.mjs";
 
 const field = (name, extra = {}) => ({ id: name, name, type: "Input", ...extra });
 const runtime = { parseYaml: yaml.load, stringifyYaml: yaml.dump };
@@ -22,7 +22,7 @@ async function until(check) {
 }
 
 async function open(options = {}) {
-    const env = await assignmentHost({ source: "fileclass", schemas: { project: { fields: [field("title"), field("status")] } }, runtime, ...options });
+    const env = await designationHost({ source: "fileclass", schemas: { project: { fields: [field("title"), field("status")] } }, runtime, ...options });
     const command = env.plugin.commands.get("create-selector-base");
     assert.equal(command?.name, "File type: Create selector Base");
     const completion = command.callback();
@@ -140,7 +140,7 @@ test("changing type refreshes columns and the default filename but preserves an 
 
 test("late schema responses cannot replace the selected type's columns", async () => {
     let release;
-    const env = await assignmentHost({ source: "fileclass", runtime,
+    const env = await designationHost({ source: "fileclass", runtime,
         schemas: { alpha: { fields: [field("first")] }, beta: { fields: [field("second")] } },
         providerApi: { getSchema: name => name === "alpha" ? new Promise(resolve => { release = resolve; }) : Promise.resolve({ fields: [field("second")] }) },
     });
@@ -223,7 +223,7 @@ test("incomplete schemas block creation and can be reloaded after repair", async
 });
 
 test("empty schema folders report the existing discovery notice", async () => {
-    const env = await assignmentHost({ source: "none", schemas: {}, runtime });
+    const env = await designationHost({ source: "none", schemas: {}, runtime });
     await env.plugin.commands.get("create-selector-base").callback();
     assert.deepEqual(env.modals, []);
     assert.match(env.notices.at(-1), /No note types found/);

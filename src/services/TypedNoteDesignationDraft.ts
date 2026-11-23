@@ -1,13 +1,13 @@
 import { App, TFile } from "obsidian";
-import { NoteTypeAssignmentOptions, TypedNoteWorkflowsSettings } from "../types";
+import { NoteTypeDesignationOptions, TypedNoteWorkflowsSettings } from "../types";
 import { FilePathInfo } from "../utils/pathUtils";
 import { TypedNoteProperty, TypedNotePropertyService, propertyChanged, inferredProperty } from "./TypedNotePropertyService";
 import { NotePropertiesService } from "./NotePropertiesService";
 import { NoteTypeService } from "./NoteTypeService";
 import { TypedNoteUpdateResult, TypedNoteUpdateService, PlannedTypedNoteUpdate } from "./TypedNoteUpdateService";
 
-/** An editable assignment snapshot; policy and file mutations remain in the update services. */
-export class TypedNoteAssignmentDraft {
+/** An editable designation snapshot; policy and file mutations remain in the update services. */
+export class TypedNoteDesignationDraft {
     properties: TypedNoteProperty[] = [];
     readonly propertyService: TypedNotePropertyService;
     readonly noteTypeName: string;
@@ -21,7 +21,7 @@ export class TypedNoteAssignmentDraft {
     private previewQueue: Promise<unknown> = Promise.resolve();
 
     constructor(app: App, private file: TFile, private settings: TypedNoteWorkflowsSettings,
-        private noteTypes: NoteTypeService, private noteProperties: NotePropertiesService, private options: NoteTypeAssignmentOptions) {
+        private noteTypes: NoteTypeService, private noteProperties: NotePropertiesService, private options: NoteTypeDesignationOptions) {
         this.sourcePath = file.path;
         this.noteTypeName = options.targetNoteType;
         this.propertyService = new TypedNotePropertyService(app, [], property => noteTypes.getDateFormat(property), new Date(), file.path);
@@ -31,7 +31,7 @@ export class TypedNoteAssignmentDraft {
     async initialize(): Promise<void> {
         this.original = await this.noteProperties.readProperties(this.file);
         this.signature = this.noteTypes.schemaSignature(this.file);
-        const plan = await this.updates.planAssignment(this.file, this.options, this.original, () => ({}));
+        const plan = await this.updates.planDesignation(this.file, this.options, this.original, () => ({}));
         await this.syncProperties(plan);
         const title = this.properties.find(property => property.definition.name === this.settings.propertyNames.title);
         const oldTitle = this.original[this.settings.propertyNames.title];
@@ -99,7 +99,7 @@ export class TypedNoteAssignmentDraft {
                 this.propertySignatures.set(definition.name, signature);
             }
             const canDelete = Object.prototype.hasOwnProperty.call(this.original, definition.name) &&
-                this.noteProperties.canDeleteAssignmentProperty(definition.name, resolution, this.options);
+                this.noteProperties.canDeleteDesignationProperty(definition.name, resolution, this.options);
             if (property.canDelete !== canDelete) deletionOptionsChanged = true;
             property.canDelete = canDelete;
             next.push(property);
@@ -111,13 +111,13 @@ export class TypedNoteAssignmentDraft {
 
     private assertSnapshot(): void {
         if (this.file.path !== this.sourcePath || this.signature !== this.noteTypes.schemaSignature(this.file)) {
-            throw new Error("The note's path or schema changed while the form was open. Reopen the assignment dialog.");
+            throw new Error("The note's path or schema changed while the form was open. Reopen the designation dialog.");
         }
     }
 
     private async prepare(validate: boolean): Promise<PlannedTypedNoteUpdate> {
         this.assertSnapshot();
-        const plan = await this.updates.planAssignment(this.file, this.options, this.original,
+        const plan = await this.updates.planDesignation(this.file, this.options, this.original,
             destination => this.editedValues(destination, validate), this.deletedProperties());
         return { ...plan, sourcePath: this.sourcePath, schemaSignature: this.signature };
     }
@@ -139,9 +139,9 @@ export class TypedNoteAssignmentDraft {
         await this.syncProperties(plan);
         const retainedDeletions = [...this.deletedProperties()].filter(name => Object.prototype.hasOwnProperty.call(plan.properties, name));
         if (retainedDeletions.length) {
-            throw new Error(`Cannot delete properties required by the applicable schema or protected by the assignment: ${retainedDeletions.join(", ")}. Undo their deletion before saving.`);
+            throw new Error(`Cannot delete properties required by the applicable schema or protected by the designation: ${retainedDeletions.join(", ")}. Undo their deletion before saving.`);
         }
-        if (properties !== this.properties) throw new Error("The destination has additional properties. Review the updated form before assigning the note type.");
+        if (properties !== this.properties) throw new Error("The destination has additional properties. Review the updated form before designating the note type.");
         return this.updates.apply(this.file, plan);
     }
 }

@@ -9,6 +9,7 @@ class Menu {
             setIcon(value) { this.icon = value; return this; },
             setSection(value) { this.section = value; return this; },
             setIsLabel(value) { this.isLabel = value; return this; },
+            setDisabled(value) { this.disabled = value; return this; },
             onClick(callback) { this.callback = callback; return this; },
         };
         if (this.submenus) item.setSubmenu = () => (item.submenu ??= new Menu(this.submenus));
@@ -29,5 +30,8 @@ export function openFileMenu(env, file, submenus = true) {
     const menu = new Menu(submenus);
     handler(menu, file, "file-explorer-context-menu");
     const group = menu.items.find(item => item.title === "Typed Note Workflows");
-    return { menu, group, actions: group?.submenu?.items ?? menu.items.filter(item => !item.isLabel) };
+    const noteTypeGroup = menu.items.find(item => item.title === "Note type");
+    const noteTypes = noteTypeGroup?.submenu?.items ?? menu.items.filter(item => item !== noteTypeGroup && item.section === "typed-note-workflows-note-types");
+    return { menu, group, noteTypeGroup, noteTypes,
+        actions: group?.submenu?.items ?? menu.items.filter(item => !item.isLabel && item !== noteTypeGroup && !noteTypes.includes(item)) };
 }

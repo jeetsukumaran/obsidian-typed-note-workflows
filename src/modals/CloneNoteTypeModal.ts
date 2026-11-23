@@ -17,7 +17,7 @@ interface PropertyEntry {
     readonly path: string;
     /** Whether the property is selected for inclusion in the clone */
     included: boolean;
-    /** Fresh ID assigned at modal-open time; stable for the life of the modal */
+    /** Fresh ID generated at modal-open time; stable for the life of the modal */
     readonly newId: string;
 }
 
@@ -74,7 +74,7 @@ export class CloneNoteTypeModal extends Modal {
         this.existingNames = existingNoteTypeNames.map((n) => n.toLowerCase());
         this.newName = sourceName + "-copy";
 
-        // Build working entries from source properties, assigning fresh IDs
+        // Build working entries from source properties, generating fresh IDs
         this.entries = sourceProperties.map((f) => ({
             sourceName: f.name,
             displayName: f.name,

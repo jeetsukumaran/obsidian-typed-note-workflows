@@ -57,9 +57,9 @@ edit another plugin's settings or migrate notes automatically.
 A missing parent, malformed schema, inheritance cycle, stale Fileclass index,
 or unavailable selected integration prevents schema-based deletion. Cleanup
 preserves unknown properties, including empty ones, and reports the problem;
-reassignment stops before writing. Metadata Menu's Dataview query bindings cannot
+redesignation stops before writing. Metadata Menu's Dataview query bindings cannot
 be evaluated for a proposed note state, so configured query bindings also prevent
-removal and reassignment. Presets and Dataview inline properties are outside this
+removal and redesignation. Presets and Dataview inline properties are outside this
 plugin's schema support.
 
 Use one external schema manager at a time. Fileclass's author advises against
@@ -112,9 +112,9 @@ Command labels begin with a scope so related actions group together:
 
 | Scope | Actions |
 |---|---|
-| `Note file:` | Create a typed note, assign its type, update its name, and reshelve it. |
+| `Note file:` | Create a typed note, designate its type, update its name, and reshelve it. |
 | `Note properties:` | Sort, insert missing, append missing, prepend missing, and clean the current note's properties. |
-| `Vault:` | Bulk assign note types, update names, and curate typed note properties. |
+| `Vault:` | Bulk designate note types, update names, and curate typed note properties. |
 | `Navigate:` | Open a typed note or move to the next or previous matching note. |
 | `Note type:` | Clone or rename a note type, copy property definitions, and create a catalog. |
 | `File type:` | Create a Base that supplies candidates and title aliases to file selectors. |
@@ -176,12 +176,24 @@ Two-step picker: first choose a note type, then choose a matching typed note. Th
 
 ### File explorer context menu
 
-Right-click a note or folder and open **Typed Note Workflows**:
+Right-click a Markdown or Quarto note or a folder to open **Note type ›**. This
+top-level submenu lists every recognized note type, including types in nested
+definition folders, from the configured standalone, FileClass, or Metadata Menu
+source. The list refreshes each time you open the menu. It is disabled when no
+types are available.
+
+Choosing a type opens the designation workflow with that type preselected. On a
+note, it targets only the clicked file and retains the property review and location
+options. On a folder, it opens bulk designation scoped to that folder, with
+recursion enabled, editable filters, and a checklist preview before changes are
+applied. Cancelling either workflow leaves notes unchanged.
+
+The separate **Typed Note Workflows** submenu retains these actions:
 
 | Target | Actions |
 |---|---|
-| Markdown (`.md`) or Quarto (`.qmd`) note | **Note file:** commands: assign type, reshelve, and update name. All **Note properties:** commands: sort, insert missing, append missing, prepend missing, and clean, including every sort and cleanup variant. |
-| Folder | **Note file: Create typed note**, **Bulk assign note type**, **Bulk update names**, **Bulk reshelve**, **Bulk curate typed note properties** |
+| Markdown (`.md`) or Quarto (`.qmd`) note | **Note file:** commands: designate type, reshelve, and update name. All **Note properties:** commands: sort, insert missing, append missing, prepend missing, and clean, including every sort and cleanup variant. |
+| Folder | **Note file: Create typed note**, **Bulk designate note type**, **Bulk update names**, **Bulk reshelve**, **Bulk curate typed note properties** |
 
 File commands use the same labels as the Command Palette, grouped into **Note file**
 and **Note properties** sections. Actions that change a note operate on the clicked
@@ -193,8 +205,9 @@ the override to use your path mappings. Filename mappings still apply. Creation
 starts with an empty body, even if another note has selected text.
 
 Bulk folder actions open the bulk dialog with the clicked folder selected, recursion
-enabled, and include/exclude filters available. **Bulk assign note type** previews
-the matching files before applying the selected assignment and post-assign operations.
+enabled, and include/exclude filters available. **Bulk designate note type** previews
+the matching files before designating their type and applying optional cleanup,
+sorting, and reshelving.
 **Bulk curate typed note properties** opens the curation dialog for the clicked
 folder with standard property cleaning selected. **Bulk reshelve** opens the
 same dialog with reshelving enabled and property operations disabled.
@@ -222,7 +235,7 @@ title; folder templates use the existing properties. This also applies to the
 reshelve operation in **Vault: Bulk curate typed note properties**; any earlier
 property operations remain applied.
 
-Reshelving, filename renaming, and note type assignment share title prompting,
+Reshelving, filename renaming, and note type designation share title prompting,
 path planning, collision checks, and move recovery. A failed move leaves properties
 unchanged. If saving a prompted title fails after the move, the plugin attempts
 to restore the original location and reports any restoration failure.
@@ -364,7 +377,7 @@ These options follow [Fileclass's link-field configuration](https://mdelobelle.g
 The Base includes the same values in comments for reference. `displayColumn` is
 the column's identifier, regardless of its heading alias. Its formula returns
 plain title text so the picker can write that text as the selected link's alias.
-Creating the Base does not assign it to an existing property or change a schema.
+Creating the Base does not connect it to an existing property or change a schema.
 
 The command uses the selected schema source, including Fileclass's public schema
 API when applicable, Metadata Menu schemas, and standalone files. The generated
@@ -441,7 +454,7 @@ updates declarations using its alias, its global class setting, and Properties
 Menu query bindings' target class names. Existing implicit tag bindings are
 preserved by adding the old class name to `tagNames`. Fileclass's implicit Base
 view name is made explicit when necessary to keep the existing view accessible.
-The last selected assignment note type and exact anchored literal patterns in
+The last selected designation note type and exact anchored literal patterns in
 Typed Note Workflows' filename and path mappings are updated and saved.
 
 Custom regex patterns, templates, Base filters, Dataview queries, and scripts
@@ -478,9 +491,9 @@ A notice confirms how many properties were added and how many were overwritten.
 
 ---
 
-### Note file: Assign type
+### Note file: Designate type
 
-Assigns the active note to a selected note type using the configured note type property
+Designates the active note's type using the configured note type property
 (such as `fileClass`). The dialog provides these options:
 
 | Option | Choices | Default |
@@ -528,12 +541,12 @@ When auto-rename is enabled, the editor includes the configured title property. 
 missing, null, or blank title is prefilled with the current filename without its
 extension. An edited title is saved even if the new schema does not declare it
 or automatic insertion is disabled. It follows the selected property-order policy.
-Bulk assignment continues to use the smaller title prompt and skips a note if
+Bulk designation continues to use the smaller title prompt and skips a note if
 that prompt is cancelled.
 
 The editor previews the destination and lists properties scheduled for removal.
 Edited properties drive the filename and folder rules; properties required by a new
-destination appear in the editor. Click **Assign note type** to apply the edit.
+destination appear in the editor. Click **Designate note type** to apply the edit.
 Cancel or close the editor to leave the note unchanged. Validation errors and
 filename collisions keep the editor open with your entries intact.
 
@@ -546,13 +559,14 @@ all properties; unsorted insertion arranges only new properties in schema
 order at the selected end.
 
 Click **Review properties** to save every option, including the selected note type, in
-`data.json` under `noteTypeAssignment`. These choices are restored after restarting
-Obsidian, even if you subsequently cancel the property editor. Cancelling the options
+`data.json` under `noteTypeDesignation`. Existing preferences migrate automatically;
+stored command IDs stay compatible with existing hotkeys. These choices are restored
+after restarting Obsidian, even if you subsequently cancel the property editor. Cancelling the options
 dialog discards its changes. If the
 remembered note type is no longer available, the dialog selects the current note type
 when available, otherwise the first available note type.
 
-Assignment replaces the explicit note type selection, including an existing list, with
+Designation replaces the explicit note type selection, including an existing list, with
 the selected note type. Tag and bookmark bindings remain applicable, and global classes
 follow the selected integration's rules. Folder bindings are evaluated at the destination; disabling location changes retains
 the current folder's bindings. Tags that bind classes are preserved even when
@@ -560,18 +574,18 @@ not declared as schema properties. Neither tags nor external binding rules are
 silently rewritten to force a note into only one class.
 
 The command checks the destination before updating properties. A collision stops
-the assignment. The move must succeed before property removal begins. If the
+the designation. The move must succeed before property removal begins. If the
 property write fails or the note/schema changes during preparation, the command
 attempts to restore the original location and reports any restoration failure.
-Creation and single-note assignment share `TypedNotePropertiesModal`, `TypedNotePropertyService`,
-and `TypedNoteFilePickerModal`. Assignment, reshelving, and vault curation use
+Creation and single-note designation share `TypedNotePropertiesModal`, `TypedNotePropertyService`,
+and `TypedNoteFilePickerModal`. Designation, reshelving, and vault curation use
 `TypedNoteUpdateService` for planning and guarded relocation; property removal and
 ordering stay in `NotePropertiesService`. Cleanup's interactive
 preview applies only to the exact property values the user reviewed.
 
-### Vault: Bulk assign note type
+### Vault: Bulk designate note type
 
-Assigns a chosen note type to a scoped set of notes in one operation, with a per-file preview and selection step before anything is written.
+Designates the type of a scoped set of notes in one operation, with a per-file preview and selection step before anything is written.
 
 **Step 1 — Configure**
 
@@ -585,7 +599,7 @@ Assigns a chosen note type to a scoped set of notes in one operation, with a per
 - **Include pattern** — regex that file paths must match (e.g. `^projects/`). Leave blank to include all.
 - **Exclude pattern** — regex that file paths must not match (e.g. `^system/`). Leave blank to exclude none.
 
-*Post-assign operations* (all default to on)
+*After designation* (all default to on)
 - **Clean properties** — standard (add missing, remove empty properties outside the schema) or strict (add missing, remove all properties outside the schema).
 - **Sort properties** — schema order or alphabetical. When clean is also enabled, sorting is folded into the same pass.
 - **Reshelve files** — move each file according to its new note type's path rules.
@@ -597,9 +611,9 @@ Disable any you don't need before clicking Preview.
 
 **Step 2 — Preview**
 
-A scrollable checklist shows every matched file. Files that already have a note type display it as `← current-note-type` so you can spot re-assignments at a glance. All files are checked by default; use **Select all** / **Select none** or click individual checkboxes to refine the selection. The summary line updates live.
+A scrollable checklist shows every matched file. Files that already have a note type display it as `← current-note-type` so you can spot redesignations at a glance. All files are checked by default; use **Select all** / **Select none** or click individual checkboxes to refine the selection. The summary line updates live.
 
-Clicking **Assign** commits the operation on the checked files only.
+Clicking **Designate** commits the operation on the checked files only.
 
 ---
 

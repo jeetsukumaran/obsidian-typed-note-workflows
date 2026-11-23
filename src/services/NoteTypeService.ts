@@ -83,9 +83,12 @@ export class NoteTypeService {
         return this.app.vault.getMarkdownFiles().filter(file => file.path.startsWith(prefix));
     }
 
-    getAvailableNoteTypeNames(): string[] | null {
+    getAvailableNoteTypeNames(notifyIfEmpty = true): string[] | null {
         const names = this.noteTypeFiles().map(file => this.nameOf(file)).sort((a, b) => a.localeCompare(b));
-        if (!names.length) { new Notice(`No note types found in ${this.getNoteTypesPath()}`); return null; }
+        if (!names.length) {
+            if (notifyIfEmpty) new Notice(`No note types found in ${this.getNoteTypesPath()}`);
+            return null;
+        }
         return names;
     }
 

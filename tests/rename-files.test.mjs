@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { assignmentHost } from "./helpers/assignment-host.mjs";
+import { designationHost } from "./helpers/designation-host.mjs";
 
 const metadata = { fileClass: "project", title: "New title", created: "2024-01-02T03:04:00", keep: ["Existing value"] };
 const rename = env => env.plugin.commands.get("rename-typed-note-file").callback();
@@ -22,7 +22,7 @@ function startBulk(env, values = {}) {
 
 test("reshelving can preserve an exact filename without a title or valid filename rules", async () => {
     const original = { ...metadata, title: "" };
-    const env = await assignmentHost({ frontmatter: original, path: "inbox/Keep.This-name.qmd",
+    const env = await designationHost({ frontmatter: original, path: "inbox/Keep.This-name.qmd",
         settings: { filenameMappings: [["[", "invalid"]] },
     });
     await env.reshelve(false);
@@ -34,7 +34,7 @@ test("reshelving can preserve an exact filename without a title or valid filenam
 });
 
 test("preserving a filename still rejects destination collisions", async () => {
-    const env = await assignmentHost({ frontmatter: metadata, path: "inbox/keep.md", collision: "content/project/keep.md" });
+    const env = await designationHost({ frontmatter: metadata, path: "inbox/keep.md", collision: "content/project/keep.md" });
     await env.reshelve(false);
     assert.equal(env.file.path, "inbox/keep.md");
     assert.equal(env.renames.length, 0);
@@ -44,7 +44,7 @@ test("preserving a filename still rejects destination collisions", async () => {
 
 for (const close of [false, true]) {
     test(`cancelling reshelve options leaves the note unchanged (${close ? "close" : "button"})`, async () => {
-        const env = await assignmentHost({ frontmatter: metadata });
+        const env = await designationHost({ frontmatter: metadata });
         const completion = env.plugin.commands.get("reshelve-typed-note").callback();
         const modal = env.modals.at(-1);
         assert.equal(control(modal, "Rename file").value, true);
@@ -58,7 +58,7 @@ for (const close of [false, true]) {
 
 for (const autoRename of [true, false]) {
     test(`vault curation submits its filename choice (${autoRename})`, async () => {
-        const env = await assignmentHost({ frontmatter: autoRename ? metadata : { ...metadata, title: "" }, path: "inbox/keep.md" });
+        const env = await designationHost({ frontmatter: autoRename ? metadata : { ...metadata, title: "" }, path: "inbox/keep.md" });
         const completion = env.plugin.commands.get("curate-vault").callback();
         const modal = env.modals.at(-1);
         const renameName = "Rename files when reshelving";
@@ -78,9 +78,9 @@ for (const autoRename of [true, false]) {
         assert.match(env.notices.at(-1), /reshelved 1/);
     });
 
-    test(`bulk assignment submits its filename choice (${autoRename})`, async () => {
-        const env = await assignmentHost({ frontmatter: { ...metadata, fileClass: "old", title: autoRename ? "New title" : "" }, path: "inbox/keep.md" });
-        env.classes.BulkAssignPreviewModal.prototype.openAndGetValue = async () => ({ selectedFiles: [env.file] });
+    test(`bulk designation submits its filename choice (${autoRename})`, async () => {
+        const env = await designationHost({ frontmatter: { ...metadata, fileClass: "old", title: autoRename ? "New title" : "" }, path: "inbox/keep.md" });
+        env.classes.BulkDesignatePreviewModal.prototype.openAndGetValue = async () => ({ selectedFiles: [env.file] });
         const completion = env.plugin.commands.get("bulk-assign-note-type").callback();
         const modal = env.modals.at(-1);
         const renameName = "Rename files when reshelving";
@@ -105,7 +105,7 @@ for (const autoRename of [true, false]) {
 for (const path of ["inbox/old.md", "inbox/nested/old.qmd", "old.md"]) {
     test(`standalone rename applies filename rules while keeping the folder and extension: ${path}`, async () => {
         const original = { ...metadata, heading: "Changed: title", author: "Author" };
-        const env = await assignmentHost({ frontmatter: original, cachedFrontmatter: { title: "Stale" }, path, settings: {
+        const env = await designationHost({ frontmatter: original, cachedFrontmatter: { title: "Stale" }, path, settings: {
             propertyNames: { title: "heading" }, filenameMappings: [["^project$", "{{ author }}--{{ title }}"]],
             pathMappings: [["[", "invalid folder rule"]],
         } });
@@ -123,7 +123,7 @@ for (const path of ["inbox/old.md", "inbox/nested/old.qmd", "old.md"]) {
 }
 
 test("standalone rename uses contextual note types and current date precedence", async () => {
-    const env = await assignmentHost({ path: "inbox/20200101T0000--old.md", frontmatter: { ...metadata, fileClass: undefined, tags: ["project"] },
+    const env = await designationHost({ path: "inbox/20200101T0000--old.md", frontmatter: { ...metadata, fileClass: undefined, tags: ["project"] },
         source: "fileclass", schemas: { project: { fields: [], mapWithTag: true } },
         settings: { filenameMappings: [["^project$", "project--{{ date }}--{{ title }}"]] },
     });
@@ -134,7 +134,7 @@ test("standalone rename uses contextual note types and current date precedence",
 for (const action of ["save", "cancel", "write failure", "concurrent edit"]) {
     test(`standalone rename handles a missing title: ${action}`, async () => {
         const original = { fileClass: "project", created: metadata.created };
-        const env = await assignmentHost({ path: "inbox/old.qmd", frontmatter: original, failure: action === "write failure" ? "write" : undefined });
+        const env = await designationHost({ path: "inbox/old.qmd", frontmatter: original, failure: action === "write failure" ? "write" : undefined });
         const completion = rename(env);
         await setImmediate();
         const modal = env.modals.at(-1);
@@ -157,7 +157,7 @@ for (const action of ["save", "cancel", "write failure", "concurrent edit"]) {
 
 test("standalone rename rejects collisions and reports rename failures", async () => {
     for (const options of [{ collision: "inbox/20240102T0304--New title.md" }, { failure: "rename" }]) {
-        const env = await assignmentHost({ frontmatter: metadata, path: "inbox/old.md", ...options });
+        const env = await designationHost({ frontmatter: metadata, path: "inbox/old.md", ...options });
         await rename(env);
         assert.equal(env.file.path, "inbox/old.md");
         assert.equal(env.writes.length, 0);
@@ -168,7 +168,7 @@ test("standalone rename rejects collisions and reports rename failures", async (
 
 test("standalone rename requires an active Markdown or Quarto note", async () => {
     for (const options of [{ active: false }, { path: "picture.png" }]) {
-        const env = await assignmentHost(options);
+        const env = await designationHost(options);
         await rename(env);
         assert.equal(env.modals.length, 0);
         assert.equal(env.renames.length, 0);
@@ -178,7 +178,7 @@ test("standalone rename requires an active Markdown or Quarto note", async () =>
 
 /** Add a real folder tree and several titled notes to the host for scope and continuation checks. */
 async function bulkHost(options = {}) {
-    const env = await assignmentHost({ frontmatter: metadata, path: "inbox/old.md", settings: { filenameMappings: [["^.*$", "{{ title }}"]] }, ...options });
+    const env = await designationHost({ frontmatter: metadata, path: "inbox/old.md", settings: { filenameMappings: [["^.*$", "{{ title }}"]] }, ...options });
     const File = env.file.constructor;
     const Folder = env.app.vault.getRoot().constructor;
     const files = [env.file, ...["inbox/sub/child.qmd", "inbox/skip.md", "outside/other.md", "inbox/image.png"].map(path => new File(path))];

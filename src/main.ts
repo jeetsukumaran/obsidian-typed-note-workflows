@@ -25,8 +25,8 @@ import {
     cloneNoteType,
     renameNoteType,
     copyPropertiesFrom,
-    bulkAssignNoteType,
-    assignNoteType,
+    bulkDesignateNoteType,
+    designateNoteType,
 } from "./commands";
 
 interface NoteCommand {
@@ -34,6 +34,15 @@ interface NoteCommand {
     name: string;
     icon: string;
     callback: (file?: TFile) => Promise<void>;
+}
+
+function submenuOrSection(item: MenuItem, menu: Menu): Menu {
+    // Obsidian implements setSubmenu at runtime but omits it from public typings.
+    // Hosts without it get a labeled section.
+    const submenuItem = item as MenuItem & { setSubmenu?: () => Menu };
+    if (typeof submenuItem.setSubmenu === "function") return submenuItem.setSubmenu();
+    item.setIsLabel(true);
+    return menu;
 }
 
 export default class TypedNoteWorkflowsPlugin extends Plugin {
@@ -174,17 +183,19 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
             callback: file => cleanPropertiesStrict(this.app, this.settings, this.noteTypeService, this.notePropertiesService, file),
         });
 
+        const designate = (file?: TFile, selectedNoteType?: string): Promise<void> => designateNoteType(
+            this.app, this.settings, this.noteTypeService, this.notePropertiesService,
+            async options => {
+                this.settings.noteTypeDesignation = { ...options };
+                await this.saveSettings();
+            }, file, selectedNoteType
+        );
         addNoteCommand("file", {
+            // Preserve the persisted command ID so existing hotkeys keep working.
             id: "assign-note-type",
-            name: "Note file: Assign type",
+            name: "Note file: Designate type",
             icon: "tag",
-            callback: file => assignNoteType(
-                this.app, this.settings, this.noteTypeService, this.notePropertiesService,
-                async options => {
-                    this.settings.noteTypeAssignment = { ...options };
-                    await this.saveSettings();
-                }, file
-            ),
+            callback: file => designate(file),
         });
 
         // Storage commands
@@ -267,12 +278,13 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                 copyPropertiesFrom(this.app, this.settings, this.noteTypeService),
         });
 
-        // Bulk assign commands
+        // Bulk designation commands
         this.addCommand({
+            // Preserve the persisted command ID so existing hotkeys keep working.
             id: "bulk-assign-note-type",
-            name: "Vault: Bulk assign note type",
+            name: "Vault: Bulk designate note type",
             callback: () =>
-                bulkAssignNoteType(
+                bulkDesignateNoteType(
                     this.app,
                     this.settings,
                     this.noteTypeService,
@@ -289,20 +301,30 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                 (menu: Menu, file: TAbstractFile) => {
                     if (!(file instanceof TFolder) && !(file instanceof TFile && (file.extension === "md" || file.extension === "qmd"))) return;
                     menu.addItem(item => {
+                        const section = "typed-note-workflows-note-types";
+                        const noteTypes = this.noteTypeService.getAvailableNoteTypeNames(false) ?? [];
+                        item.setTitle("Note type").setIcon("tag").setSection(section);
+                        if (!noteTypes.length) { item.setDisabled(true); return; }
+                        const actions = submenuOrSection(item, menu);
+                        for (const noteType of noteTypes) {
+                            actions.addItem(action => action.setTitle(noteType).setIcon("tag").setSection(section)
+                                .onClick(() => file instanceof TFolder
+                                    ? bulkDesignateNoteType(this.app, this.settings, this.noteTypeService,
+                                        this.notePropertiesService, file.path === "/" ? "" : file.path, noteType)
+                                    : designate(file, noteType)));
+                        }
+                    });
+                    menu.addItem(item => {
                         const section = "typed-note-workflows";
                         item.setTitle(this.manifest.name).setIcon("workflow").setSection(section);
-                        // Obsidian implements setSubmenu at runtime but omits it from
-                        // public typings. Hosts without it get a labeled section.
-                        const submenuItem = item as MenuItem & { setSubmenu?: () => Menu };
-                        const actions = typeof submenuItem.setSubmenu === "function" ? submenuItem.setSubmenu() : menu;
-                        if (actions === menu) item.setIsLabel(true);
+                        const actions = submenuOrSection(item, menu);
 
                         if (file instanceof TFolder) {
                             const directory = file.path === "/" ? "" : file.path;
                             actions.addItem(action => action.setTitle(createTypedNoteCommand.name).setIcon(createTypedNoteCommand.icon).setSection(section)
                                 .onClick(() => createTypedNoteCommand.callback(directory)));
-                            actions.addItem(action => action.setTitle("Bulk assign note type").setIcon("tag").setSection(section)
-                                .onClick(() => bulkAssignNoteType(this.app, this.settings, this.noteTypeService,
+                            actions.addItem(action => action.setTitle("Bulk designate note type").setIcon("tag").setSection(section)
+                                .onClick(() => bulkDesignateNoteType(this.app, this.settings, this.noteTypeService,
                                     this.notePropertiesService, directory)));
                             actions.addItem(action => action.setTitle("Bulk update names").setIcon("pencil").setSection(section)
                                 .onClick(() => bulkRenameTypedNoteFiles(this.app, this.settings, this.noteTypeService,
@@ -337,11 +359,13 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
     }
 
     async loadSettings(): Promise<void> {
-        const loaded = await this.loadData();
+        // Migrate the previous settings key; future saves use only the new name.
+        const { noteTypeAssignment: legacyDesignation, ...loaded } = (await this.loadData()) ?? {};
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
-        this.settings.noteTypeAssignment = {
-            ...DEFAULT_SETTINGS.noteTypeAssignment,
-            ...loaded?.noteTypeAssignment,
+        this.settings.noteTypeDesignation = {
+            ...DEFAULT_SETTINGS.noteTypeDesignation,
+            ...legacyDesignation,
+            ...loaded?.noteTypeDesignation,
         };
 
         // Ensure nested objects are properly merged

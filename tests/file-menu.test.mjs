@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assignmentHost } from "./helpers/assignment-host.mjs";
+import { designationHost } from "./helpers/designation-host.mjs";
 import { openFileMenu } from "./helpers/file-menu.mjs";
 
 const metadata = { fileClass: "project", title: "New title", created: "2024-01-02T03:04:00", keep: "Preserve properties" };
@@ -15,7 +15,7 @@ for (const active of [false, true]) {
         "Insert missing (schema order)", "Append missing", "Prepend missing", "Clean (interactive)", "Clean (standard)", "Clean (strict)"]) {
         test(`${action} changes the clicked note's properties with ${active ? "another active note" : "no active note"}`, async () => {
             const original = { extra: "Keep unless strict", blank: "", fileClass: "project", title: "Clicked title" };
-            const env = await assignmentHost({ frontmatter: original, path: `inbox/clicked.${active ? "md" : "qmd"}` });
+            const env = await designationHost({ frontmatter: original, path: `inbox/clicked.${active ? "md" : "qmd"}` });
             const other = new env.file.constructor("other/active.md");
             env.app.workspace.getActiveFile = () => active ? other : null;
             env.classes.StringSuggesterModal.prototype.openAndGetValue = async () => "Enforce schema (default sort)";
@@ -37,12 +37,12 @@ for (const active of [false, true]) {
     }
 
     for (const cancel of [false, true]) {
-        test(`file-menu assignment ${cancel ? "cancels" : "saves"} the clicked note with ${active ? "another active note" : "no active note"}`, async () => {
-            const env = await assignmentHost({ options: { updateFileLocation: false, removeProperties: "never" } });
+        test(`file-menu designation ${cancel ? "cancels" : "saves"} the clicked note with ${active ? "another active note" : "no active note"}`, async () => {
+            const env = await designationHost({ options: { updateFileLocation: false, removeProperties: "never" } });
             env.app.workspace.getActiveFile = () => active ? new env.file.constructor("other/active.md") : null;
             const original = structuredClone(env.frontmatter);
             const { actions } = openFileMenu(env, env.file);
-            const completion = fileAction(actions, "Assign type").callback();
+            const completion = fileAction(actions, "Designate type").callback();
             const modal = env.modals.at(-1);
             click(modal, cancel ? "Cancel" : "Review properties");
             await completion;
@@ -56,7 +56,7 @@ for (const active of [false, true]) {
 
 for (const stage of ["action", "confirmation"]) {
     test(`file-menu interactive cleanup can cancel at ${stage}`, async () => {
-        const env = await assignmentHost({ frontmatter: { ...metadata, extra: "Remove only after confirmation" }, active: false });
+        const env = await designationHost({ frontmatter: { ...metadata, extra: "Remove only after confirmation" }, active: false });
         env.classes.StringSuggesterModal.prototype.openAndGetValue = async () => stage === "action" ? null : "Enforce schema (default sort)";
         env.classes.ConfirmModal.prototype.openAndGetValue = async () => false;
         const { actions } = openFileMenu(env, env.file);
@@ -68,7 +68,7 @@ for (const stage of ["action", "confirmation"]) {
 
 for (const active of [true, false]) {
     test(`folder-menu creation targets the clicked folder with ${active ? "another active note" : "no active note"}`, async () => {
-        const env = await assignmentHost({ selection: "Selected body", settings: { filenameMappings: [[".*", "{{ title }}"]] } });
+        const env = await designationHost({ selection: "Selected body", settings: { filenameMappings: [[".*", "{{ title }}"]] } });
         env.app.workspace.getActiveFile = () => active ? new env.file.constructor("other/active.md") : null;
         env.classes.StringSuggesterModal.prototype.openAndGetValue = async () => "project";
         env.classes.TypedNotePropertiesModal.prototype.openAndSave = async function () {
@@ -86,8 +86,8 @@ for (const active of [true, false]) {
 }
 
 for (const cancel of ["configuration", "preview", "none"]) {
-    test(`folder assignment scopes its preview and writes to the clicked folder (cancel: ${cancel})`, async () => {
-        const env = await assignmentHost({ path: "projects/clicked/note.qmd", active: false });
+    test(`folder designation scopes its preview and writes to the clicked folder (cancel: ${cancel})`, async () => {
+        const env = await designationHost({ path: "projects/clicked/note.qmd", active: false });
         const folder = env.app.vault.getAbstractFileByPath("projects/clicked");
         const ignored = new env.file.constructor("projects/clicked/ignored.md");
         const outside = new env.file.constructor("elsewhere/outside.md");
@@ -95,14 +95,14 @@ for (const cancel of ["configuration", "preview", "none"]) {
         env.app.vault.getRoot().children.push(outside, folder);
         env.app.workspace.getActiveFile = () => outside;
         let previews = 0;
-        env.classes.BulkAssignPreviewModal.prototype.openAndGetValue = async function () {
+        env.classes.BulkDesignatePreviewModal.prototype.openAndGetValue = async function () {
             previews++;
             assert.deepEqual(this.entries.map(entry => entry.file.path), [env.file.path]);
             assert.equal(env.writes.length, 0);
             return cancel === "preview" ? null : { selectedFiles: this.entries.map(entry => entry.file) };
         };
         const { actions } = openFileMenu(env, folder);
-        const completion = actions.find(item => item.title === "Bulk assign note type").callback();
+        const completion = actions.find(item => item.title === "Bulk designate note type").callback();
         const modal = env.modals.at(-1);
         assert.equal(control(modal, "Directory").value, "projects/clicked");
         assert.equal(control(modal, "Recursive").value, true);
@@ -119,12 +119,12 @@ for (const cancel of ["configuration", "preview", "none"]) {
     });
 }
 
-test("folder assignment normalizes the vault root and allows changing scope", async () => {
-    const env = await assignmentHost();
+test("folder designation normalizes the vault root and allows changing scope", async () => {
+    const env = await designationHost();
     const root = env.app.vault.getRoot();
     root.path = "/";
     const { actions } = openFileMenu(env, root);
-    const completion = actions.find(item => item.title === "Bulk assign note type").callback();
+    const completion = actions.find(item => item.title === "Bulk designate note type").callback();
     const modal = env.modals.at(-1);
     assert.equal(control(modal, "Directory").value, "");
     control(modal, "Directory").change("inbox");
@@ -138,13 +138,13 @@ test("folder assignment normalizes the vault root and allows changing scope", as
 
 for (const submenus of [true, false]) {
     test(`file menu groups only applicable note actions (submenus: ${submenus})`, async () => {
-        const env = await assignmentHost();
+        const env = await designationHost();
         for (const extension of ["md", "qmd"]) {
             const file = new env.file.constructor(`notes/example.${extension}`);
             const { menu, group, actions } = openFileMenu(env, file, submenus);
             assert.equal(group.title, "Typed Note Workflows");
             assert.equal(group.section, "typed-note-workflows");
-            assert.equal(menu.items.length, submenus ? 1 : 1 + noteCommandNames(env).length);
+            assert.equal(menu.items.length, submenus ? 2 : 4 + noteCommandNames(env).length);
             assert.equal(Boolean(group.isLabel), !submenus);
             assert.deepEqual(actions.map(item => item.title), noteCommandNames(env));
             assert.equal(fileAction(actions, "Create typed note"), undefined);
@@ -153,7 +153,7 @@ for (const submenus of [true, false]) {
                 action.title.startsWith("Note file:") ? "typed-note-workflows-file" : "typed-note-workflows-properties");
         }
         const { actions } = openFileMenu(env, env.app.vault.getAbstractFileByPath("inbox"), submenus);
-        assert.deepEqual(actions.map(item => item.title), ["Note file: Create typed note", "Bulk assign note type", "Bulk update names", "Bulk reshelve", "Bulk curate typed note properties"]);
+        assert.deepEqual(actions.map(item => item.title), ["Note file: Create typed note", "Bulk designate note type", "Bulk update names", "Bulk reshelve", "Bulk curate typed note properties"]);
         for (const command of env.plugin.commands.values()) {
             if (command.name.startsWith("Vault: Bulk ")) assert.ok(actions.some(item => item.title === command.name.slice("Vault: ".length)));
         }
@@ -168,7 +168,7 @@ for (const submenus of [true, false]) {
     for (const active of [false, true]) {
         for (const actionName of ["Update name", "Reshelve"]) {
             test(`${actionName} targets the clicked note with ${active ? "another active note" : "no active note"} (submenus: ${submenus})`, async () => {
-                const env = await assignmentHost({ frontmatter: metadata, path: "inbox/clicked.qmd", active });
+                const env = await designationHost({ frontmatter: metadata, path: "inbox/clicked.qmd", active });
                 const other = new env.file.constructor("other/active.md");
                 env.app.workspace.getActiveFile = () => active ? other : null;
                 const { actions } = openFileMenu(env, env.file, submenus);
@@ -193,7 +193,7 @@ for (const actionName of ["Bulk update names", "Bulk reshelve", "Bulk curate typ
     const curation = actionName === "Bulk curate typed note properties";
     for (const cancel of [true, false]) {
         test(`folder ${actionName} preselects the clicked folder and ${cancel ? "cancels" : "processes only its notes"}`, async () => {
-            const env = await assignmentHost({ frontmatter: metadata, path: "projects/clicked/old.md", active: false });
+            const env = await designationHost({ frontmatter: metadata, path: "projects/clicked/old.md", active: false });
             const folder = env.app.vault.getAbstractFileByPath("projects/clicked");
             folder.children.push(env.file);
             const other = new env.file.constructor("elsewhere/active.md");
@@ -224,7 +224,7 @@ for (const actionName of ["Bulk update names", "Bulk reshelve", "Bulk curate typ
     }
 
     test(`folder ${actionName} normalizes the vault root and keeps scope controls available`, async () => {
-        const env = await assignmentHost({ frontmatter: metadata });
+        const env = await designationHost({ frontmatter: metadata });
         const root = env.app.vault.getRoot();
         root.path = "/";
         const { actions } = openFileMenu(env, root);
@@ -245,7 +245,7 @@ for (const actionName of ["Bulk update names", "Bulk reshelve", "Bulk curate typ
 for (const folder of [false, true]) {
     test(`context-menu reshelving can preserve the filename (${folder ? "folder" : "file"})`, async () => {
         const original = { ...metadata, title: "" };
-        const env = await assignmentHost({ frontmatter: original, path: "inbox/keep.qmd", active: false });
+        const env = await designationHost({ frontmatter: original, path: "inbox/keep.qmd", active: false });
         const { actions } = openFileMenu(env, folder ? env.app.vault.getAbstractFileByPath("inbox") : env.file);
         const completion = (folder ? actions.find(item => item.title === "Bulk reshelve") : fileAction(actions, "Reshelve")).callback();
         const modal = env.modals.at(-1);
