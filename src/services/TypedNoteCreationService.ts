@@ -19,7 +19,8 @@ export class TypedNoteCreationService {
         private noteTypes: NoteTypeService,
         readonly noteTypeName: string,
         private schema: NoteTypePropertyInfo,
-        private body: string
+        private body: string,
+        private confirmDestination?: (proposedPath: string) => Promise<string | null>
     ) {
         this.propertyService = new TypedNotePropertyService(app, [...schema.properties, ...schema.nestedProperties], property => noteTypes.getDateFormat(property), this.createdAt);
     }
@@ -44,7 +45,7 @@ export class TypedNoteCreationService {
         return { ...values, [this.noteTypes.getNoteTypePropertyName()]: this.noteTypeName };
     }
 
-    private async prepare(validate: boolean): Promise<{ path: FilePathInfo; properties: Record<string, unknown> }> {
+    private async prepare(validate: boolean, allowExisting = false): Promise<{ path: FilePathInfo; properties: Record<string, unknown> }> {
         let sourcePath = "";
         // Links are generated relative to the final destination, including folder overrides.
         // Re-evaluate templates if they use link properties; reject a circular destination rule.
@@ -57,31 +58,46 @@ export class TypedNoteCreationService {
                     folder: this.folderOverride?.trim(),
                     basename: filename?.replace(/\.md$/i, ""),
                 });
-            this.validatePath(path);
+            this.validatePath(path, allowExisting);
             if (sourcePath === path.fullPath) return { path, properties };
             sourcePath = path.fullPath;
         }
         throw new Error("The destination rules depend on links whose paths change with the destination. Override the directory and filename.");
     }
 
-    private validatePath(path: FilePathInfo): void {
+    private validatePath(path: FilePathInfo, allowExisting = false): void {
         if (!path.basename.trim() || path.basename === "." || path.basename === ".." || /[/\\]/.test(path.basename)) {
             throw new Error("The filename is empty or contains a folder separator.");
         }
-        path.fullPath = validateNewVaultFilePath(this.app, path.folder, `${path.basename}.md`);
+        path.fullPath = validateNewVaultFilePath(this.app, path.folder, `${path.basename}.md`, allowExisting);
         path.folder = path.fullPath.slice(0, Math.max(0, path.fullPath.lastIndexOf("/")));
     }
 
     async preview(): Promise<FilePathInfo> { return (await this.prepare(false)).path; }
 
-    async save(): Promise<TFile> {
+    /** Render without writes so destination confirmation can run before creation. */
+    private async render(allowExisting = false): Promise<{ path: FilePathInfo; content: string }> {
         const latest = await this.noteTypes.getNoteTypePropertyInfo(this.noteTypeName);
         if (!latest || JSON.stringify([latest.properties, latest.nestedProperties]) !== JSON.stringify([this.schema.properties, this.schema.nestedProperties])) {
             throw new Error("The note type schema changed while this form was open. Reopen the creation form to use its current properties.");
         }
-        const { path, properties } = await this.prepare(true);
+        const { path, properties } = await this.prepare(true, allowExisting);
         const ordered = Object.fromEntries(sortEntries(Object.entries(properties), this.schema.propertyOrder, this.settings.defaultPropertySort));
         const content = `---\n${stringifyYaml(ordered).trimEnd()}\n---\n${this.body}`;
+        return { path, content };
+    }
+
+    async save(): Promise<TFile | null> {
+        if (this.confirmDestination) {
+            const proposed = await this.render(true);
+            const selected = await this.confirmDestination(proposed.path.fullPath);
+            if (selected === null) return null;
+            if (selected.startsWith("/") || !selected.endsWith(".md")) throw new Error("Choose a vault-relative Markdown destination ending in .md.");
+            const slash = selected.lastIndexOf("/");
+            this.folderOverride = slash < 0 ? "" : selected.slice(0, slash);
+            this.filenameOverride = selected.slice(slash + 1);
+        }
+        const { path, content } = await this.render();
         await ensureFolderExists(this.app, path.folder);
         // vault.create also rejects a collision introduced after validation; never overwrite.
         return this.app.vault.create(path.fullPath, content);

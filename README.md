@@ -4,6 +4,14 @@ An Obsidian plugin for creating, navigating, and organizing typed notes.
 
 Typed Note Workflows uses fileClass schemas to create and curate typed notes, including their filenames, locations, and properties. It supports [Fileclass](https://github.com/mdelobelle/fileclass), [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and standalone schema files.
 
+### Shared note creation
+
+`plugin.createTypedNote(options)` is the creation operation used by the command palette and folder menus. It returns the resulting `TFile`, or `null` when cancelled. The native command uses the interactive editor by default; callers can supply `{ noteType, title, interactive: false }` to create through the same schema, property, body, naming, and validation machinery. `directory` supplies the native directory override.
+
+An optional `confirmDestination(proposedPath)` callback returns the selected vault-relative `.md` path, or `null` to cancel before creating folders or files. The same save operation invokes this callback for interactive and supplied-input creation. The selected destination is validated and property links are rendered relative to it. Occupied destinations are never overwritten.
+
+The caller owns its application-specific decisions and follow-up edits. Typed Note Workflows supplies the created file; it does not search for notes by title or manage annotations and backlinks. This operation follows the native workflow as it evolves; there is no separate versioned integration API.
+
 ---
 
 <details>

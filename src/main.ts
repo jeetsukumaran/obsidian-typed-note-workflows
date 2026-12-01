@@ -1,6 +1,8 @@
-import { Plugin, Menu, MenuItem, TAbstractFile, TFile, TFolder } from "obsidian";
+import { Plugin, Menu, MenuItem, TAbstractFile, TFile, TFolder, Notice } from "obsidian";
 import { TypedNoteWorkflowsSettings, DEFAULT_SETTINGS } from "./types";
 import { NoteTypeService } from "./services/NoteTypeService";
+import type { CreateTypedNoteOptions } from "./commands/CreateTypedNoteCommand";
+import { openFile } from "./utils/helpers";
 import { NotePropertiesService } from "./services/NotePropertiesService";
 import { TypedNoteWorkflowsSettingTab } from "./SettingsTab";
 import {
@@ -73,6 +75,11 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         // cleanup handled by Obsidian's plugin lifecycle
     }
 
+    /** The native palette and folder commands call this same creation operation. */
+    createTypedNote(options: CreateTypedNoteOptions = {}): Promise<TFile | null> {
+        return createNewTypedNote(this.app, this.settings, this.noteTypeService, options);
+    }
+
     private registerCommands(): void {
         /* eslint-disable obsidianmd/ui/sentence-case -- Command labels use the requested "Scope: Action" capitalization. */
         // The palette and file menu share definitions; only the target differs.
@@ -89,7 +96,17 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
             id: "create-new-typed-note",
             name: "Note file: Create typed note",
             icon: "file-plus",
-            callback: (directory?: string) => createNewTypedNote(this.app, this.settings, this.noteTypeService, directory),
+            callback: async (directory?: string): Promise<void> => {
+                try {
+                    const file = await this.createTypedNote({ directory });
+                    if (!file) return;
+                    new Notice(`Created: ${file.path}`);
+                    await openFile(this.app, file);
+                } catch (error) {
+                    console.error("Typed Note Workflows: Error creating typed note", error);
+                    new Notice(`Error creating typed note: ${error instanceof Error ? error.message : String(error)}`);
+                }
+            },
         };
         this.addCommand({ ...createTypedNoteCommand, callback: () => createTypedNoteCommand.callback() });
 

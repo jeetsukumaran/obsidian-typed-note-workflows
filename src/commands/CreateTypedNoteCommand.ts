@@ -1,30 +1,41 @@
-import { App, Notice } from "obsidian";
+import { App, TFile } from "obsidian";
 import { TypedNoteWorkflowsSettings } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
 import { TypedNoteCreationService } from "../services/TypedNoteCreationService";
 import { StringSuggesterModal } from "../modals/SuggesterModal";
 import { TypedNotePropertiesModal } from "../modals/TypedNotePropertiesModal";
-import { getSelection, openFile } from "../utils/helpers";
+import { getSelection } from "../utils/helpers";
 
-/** Select a schema, fill its typed draft, then create and open the typed note. */
-export async function createNewTypedNote(app: App, settings: TypedNoteWorkflowsSettings, noteTypeService: NoteTypeService, directory?: string): Promise<void> {
-    try {
-        const body = directory === undefined ? getSelection(app) : "";
-        const noteTypeNames = noteTypeService.getAvailableNoteTypeNames();
-        if (!noteTypeNames) return;
-        const selectedNoteType = await new StringSuggesterModal(app, noteTypeNames, "Create typed note — choose note type").openAndGetValue();
-        if (!selectedNoteType) return;
-        const schema = await noteTypeService.getNoteTypePropertyInfo(selectedNoteType);
-        if (!schema) throw new Error(`Schema unavailable: ${selectedNoteType}`);
-        const draft = new TypedNoteCreationService(app, settings, noteTypeService, selectedNoteType, schema, body);
-        draft.folderOverride = directory;
-        await draft.initialize();
-        const file = await new TypedNotePropertiesModal(app, draft).openAndSave();
-        if (!file) return;
-        new Notice(`Created: ${file.path}`);
-        await openFile(app, file);
-    } catch (error) {
-        console.error("Typed Note Workflows: Error creating typed note", error);
-        new Notice(`Error creating typed note: ${error instanceof Error ? error.message : String(error)}`);
+export interface CreateTypedNoteOptions {
+    noteType?: string;
+    title?: string;
+    directory?: string;
+    /** The native command opens the property editor. Supplied inputs can also be saved directly. */
+    interactive?: boolean;
+    /** Return the confirmed vault-relative .md destination, or null to cancel before writing. */
+    confirmDestination?: (proposedPath: string) => Promise<string | null>;
+}
+
+/** Shared creation operation for the native command, folder menus, and callers with supplied inputs. */
+export async function createNewTypedNote(app: App, settings: TypedNoteWorkflowsSettings, noteTypes: NoteTypeService,
+    options: CreateTypedNoteOptions = {}): Promise<TFile | null> {
+    const interactive = options.interactive ?? true;
+    const body = interactive && options.directory === undefined ? getSelection(app) : "";
+    let noteType = options.noteType;
+    if (!noteType) {
+        if (!interactive) throw new Error("Choose a note type before creating the typed note.");
+        const names = noteTypes.getAvailableNoteTypeNames();
+        if (!names) return null;
+        noteType = await new StringSuggesterModal(app, names, "Create typed note — choose note type").openAndGetValue() ?? undefined;
+        if (!noteType) return null;
     }
+    const schema = await noteTypes.getNoteTypePropertyInfo(noteType);
+    if (!schema) throw new Error(`Schema unavailable: ${noteType}`);
+    const draft = new TypedNoteCreationService(app, settings, noteTypes, noteType, schema, body, options.confirmDestination);
+    draft.folderOverride = options.directory;
+    await draft.initialize();
+    if (options.title !== undefined) {
+        draft.properties.find(property => property.definition.name === settings.propertyNames.title)!.text = options.title;
+    }
+    return interactive ? new TypedNotePropertiesModal(app, draft).openAndSave() : draft.save();
 }

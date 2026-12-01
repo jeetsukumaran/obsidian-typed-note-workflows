@@ -255,7 +255,7 @@ function resolveDateFromProperties(
 // ─── Folder creation ──────────────────────────────────────────────────────────
 
 /** Validate a new vault file destination before creating any folders or files. */
-export function validateNewVaultFilePath(app: App, folder: string, filename: string): string {
+export function validateNewVaultFilePath(app: App, folder: string, filename: string, allowExisting = false): string {
     if (!filename.trim() || filename === "." || filename === ".." || /[/\\]/.test(filename)) {
         throw new Error("Enter a filename without folders. Use the directory field for folders.");
     }
@@ -267,7 +267,8 @@ export function validateNewVaultFilePath(app: App, folder: string, filename: str
         throw new Error("Use a vault-relative path with valid folder and file names; '.' and '..' are not allowed.");
     }
     const normalized = normalizePath(fullPath);
-    if (app.vault.getAbstractFileByPath(normalized)) throw new Error(`File already exists: ${normalized}`);
+    const destination = app.vault.getAbstractFileByPath(normalized);
+    if (destination && !(allowExisting && destination instanceof TFile)) throw new Error(`File already exists: ${normalized}`);
     let parent = "";
     for (const part of parts.slice(0, -1)) {
         parent = parent ? `${parent}/${part}` : part;
