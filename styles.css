@@ -196,6 +196,45 @@
     background: var(--background-modifier-hover);
 }
 
+/* Creation templates keep the pattern and multiline template in separate columns. */
+.tnw-creation-template-mapping {
+    display: grid;
+    grid-template-columns: auto auto minmax(100px, 1fr) auto minmax(180px, 2fr) auto;
+    align-items: start;
+    user-select: text;
+}
+
+.tnw-creation-template-editor {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.tnw-creation-template-editor select,
+.tnw-creation-template-editor input,
+.tnw-creation-template-editor textarea {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.tnw-creation-template-editor textarea {
+    min-height: 8em;
+    resize: vertical;
+    font-family: var(--font-monospace);
+}
+
+@media (max-width: 600px) {
+    .tnw-creation-template-mapping {
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    }
+
+    .tnw-creation-template-editor {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}
+
 /* ── Clone note type Modal ─────────────────────────────────────────────── */
 
 .clone-note-type-modal .clone-source-label {

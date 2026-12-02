@@ -8,7 +8,7 @@ const DATE_PREFIX_REGEX = /^(\d{8}T\d{4})--/;
 // ─── Liquid engine ─────────────────────────────────────────────────────────────
 
 /**
- * Shared LiquidJS engine used by path/filename templates and catalog templates.
+ * Shared LiquidJS engine used by path, filename, catalog, and note creation templates.
  *
  * Options:
  *   strictVariables: false → undefined context keys resolve to '' rather than

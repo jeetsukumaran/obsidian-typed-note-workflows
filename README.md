@@ -8,6 +8,8 @@ Typed Note Workflows uses fileClass schemas to create and curate typed notes, in
 
 `plugin.createTypedNote(options)` is the creation operation used by the command palette and folder menus. It returns the resulting `TFile`, or `null` when cancelled. The native command uses the interactive editor by default; callers can supply `{ noteType, title, interactive: false }` to create through the same schema, property, body, naming, and validation machinery. `directory` supplies the native directory override.
 
+[Note creation templates](#note-creation-templates) apply through this operation, including calls from other plugins. Templates render with the final properties and destination before the file is written.
+
 An optional `confirmDestination(proposedPath)` callback returns the selected vault-relative `.md` path, or `null` to cancel before creating folders or files. The same save operation invokes this callback for interactive and supplied-input creation. The selected destination is validated and property links are rendered relative to it. Occupied destinations are never overwritten.
 
 The caller owns its application-specific decisions and follow-up edits. Typed Note Workflows supplies the created file; it does not search for notes by title or manage annotations and backlinks. This operation follows the native workflow as it evolves; there is no separate versioned integration API.
@@ -154,8 +156,10 @@ all entered properties available to templates. Enable **Override directory** and
 means the vault root; the filename accepts an optional `.md` extension.
 
 Click **Create typed note** to write and open the note. When invoked from the command
-palette, selected editor text becomes its body. When invoked from a folder's context
-menu, the body starts empty and **Override directory** starts enabled for that folder.
+palette, selected editor text becomes its body. If a [creation template](#note-creation-templates)
+matches, its rendered body precedes the selected text, separated by a blank line.
+When invoked from a folder's context menu, the body uses the matching template or
+starts empty, and **Override directory** starts enabled for that folder.
 Cancel creates nothing. Validation errors, write failures, and filename
 collisions keep the form open with your entries intact.
 
@@ -496,7 +500,7 @@ Menu query bindings' target class names. Existing implicit tag bindings are
 preserved by adding the old class name to `tagNames`. Fileclass's implicit Base
 view name is made explicit when necessary to keep the existing view accessible.
 The last selected designation note type and exact anchored literal patterns in
-Typed Note Workflows' filename and path mappings are updated and saved.
+Typed Note Workflows' filename, path, and creation-template mappings are updated and saved.
 
 Custom regex patterns, templates, Base filters, Dataview queries, and scripts
 can contain class names as executable expressions; these require manual review.
@@ -741,7 +745,7 @@ Open **Settings → Typed Note Workflows** and select a subpage. Obsidian suppli
 | Setting | Description | Default |
 |---|---|---|
 | **Note type property** | Property that records the note type. Read from the selected integration; standalone defaults to `fileClass`. | *(auto)* |
-| **Title property** | Property used as the human-readable title of a note. Referenced as `{{ title }}` in path and filename templates. | `title` |
+| **Title property** | Property used as the human-readable title of a note. Referenced as `{{ title }}` in path, filename, and creation templates. | `title` |
 | **Default property sort** | Sort order used by *Note properties: Sort* and the non-interactive clean commands. | Schema order |
 | **Date format** | Moment.js format string for date properties written into new notes. | `YYYY-MM-DDTHH:mm` |
 
@@ -810,8 +814,112 @@ The full [LiquidJS template syntax](https://liquidjs.com/tutorials/intro-to-liqu
 
 The default maps every note type to `{{ date }}--{{ title }}`.
 
+### Note creation templates
+
+**Settings → Typed Note Workflows → Note creation templates** maps note type
+patterns to templates for new notes. Each row contains a regular expression in
+the left column and a template in the right column. Select either:
+
+- **Inline text:** enter Markdown directly in the multiline editor.
+- **Markdown note in vault:** enter a vault-relative path such as
+  `Templates/Article.md`, including `.md`. The plugin reads the note's current
+  contents each time it creates a note. This path is literal; Liquid variables
+  and capture groups apply to the note's contents, not its path.
+
+Patterns match the selected **note type**, using the same first-match order as
+filename mappings. For example, `^article$` matches `article`, `^work/` matches
+types under `work/`, and `^.*$` supplies a final fallback. Drag rows or use their
+arrow buttons to change priority. An empty inline template still matches and
+prevents later rules from applying. The default list is empty. With no matching
+rule, creation retains its usual body behavior.
+
+Templates apply to the palette command, folder-menu creation, and
+`plugin.createTypedNote(...)`. They do not run when another Obsidian command
+creates a note, when an existing note is designated or reshelved, or when a
+schema definition or Base is created.
+
+#### Creation-template variables
+
+Creation templates use the same [LiquidJS syntax](https://liquidjs.com/tutorials/intro-to-liquid.html)
+as the other templates: outputs, filters, conditions, and loops. All form
+properties are available directly by name and through `properties`. Values
+retain their types, so booleans work in conditions and lists work in loops.
+Missing variables render as empty text; `default` supplies a fallback. As in the
+existing template engine, unknown filters are ignored.
+
+| Variable | Meaning |
+|---|---|
+| `{{ note-type }}` | Selected note type, regardless of the configured note type property name. |
+| `{{ title }}` | Full title from the configured title property, before filename sanitization or truncation. |
+| `{{ filename }}` | Final filename including `.md`, such as `20261201T0930--Example.md`. |
+| `{{ basename }}` | Final filename without `.md`. |
+| `{{ path }}` | Final vault-relative file path, including the filename. |
+| `{{ folder }}` | Final vault-relative folder, or an empty string at the vault root. |
+| `{{ date }}` | The creation draft's date prefix in `YYYYMMDDTHHmm` format, including when the filename is overridden. |
+| `{{ status }}` | A form property named `status`; any non-reserved property name works this way. |
+| `{{ properties["property name"] }}` | A form property by its exact name, including spaces or names that collide with a reserved variable. |
+| `$1`, `$2`, … | Capture groups from the matching regex, expanded before Liquid rendering. Unmatched groups become empty text. |
+
+The listed metadata names and `properties` are reserved at the top level. For
+example, `{{ path }}` always means the final destination; `{{ properties.path }}`
+accesses a form property named `path`. `{{ properties["date"] }}` accesses a form
+date property instead of the filename date prefix. These additional metadata
+variables are specific to creation templates; other template contexts retain
+their existing variables.
+
+Filename and folder overrides, including a destination selected by an
+integration's confirmation callback, are reflected in these variables. File
+properties contain links generated relative to that final destination. Property
+values and selected text are inserted literally and are not evaluated again as
+Liquid templates.
+
+#### Creation-template examples
+
+For an `^article$` mapping, enter this inline text or save it in a template note:
+
+```liquid
+# {{ title }}
+
+Type: {{ note-type }}
+File: {{ path }}
+Author: {{ author | default: "Unknown" }}
+
+## Summary
+
+## Tags
+{% for tag in properties.tags %}
+- {{ tag }}
+{% endfor %}
+```
+
+A template can also contain YAML frontmatter. Its properties are merged into
+the generated frontmatter and sorted using the configured property order. Form
+properties take precedence, including empty strings, false booleans, empty
+lists, and the selected title and note type. Template-only properties are
+added. Template frontmatter does not alter the destination or become input to
+the template variables.
+
+Use the Liquid `json` filter when inserting text into YAML to quote characters
+such as colons, quotation marks, and newlines:
+
+```liquid
 ---
+aliases:
+  - {{ title | json }}
+origin: typed-note-workflows
+---
+# {{ title }}
+
+## Notes
+```
+
+Selected editor text is appended after the rendered body with a blank-line
+separator. Folder-menu and supplied-input creation do not copy editor
+selections. Template notes are read without modification. Missing template
+notes, invalid regular expressions, invalid Liquid syntax, and malformed YAML
+stop creation before any destination folders or files are written. In the
+interactive form, the error leaves entered values available for retry.
 
 ## Acknowledgements
 
-Typed Note Workflows supports the fileClass schema format maintained by mdelobelle in [Fileclass](https://github.com/mdelobelle/fileclass) and [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and uses [LiquidJS](https://liquidjs.com) for path and filename templating.
+Typed Note Workflows supports the fileClass schema format maintained by mdelobelle in [Fileclass](https://github.com/mdelobelle/fileclass) and [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and uses [LiquidJS](https://liquidjs.com) for path, filename, catalog, and note creation templates.

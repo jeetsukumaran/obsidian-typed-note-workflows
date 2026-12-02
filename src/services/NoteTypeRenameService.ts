@@ -187,6 +187,8 @@ export class NoteTypeRenameService {
             add(own, config, key, this.settings[key].map(([pattern, template]) =>
                 [pattern === `^${escapeRegex(oldName)}$` ? `^${escapeRegex(newName)}$` : pattern, template]));
         }
+        add(own, config, "creationTemplateMappings", this.settings.creationTemplateMappings.map(([pattern, template]) =>
+            [pattern === `^${escapeRegex(oldName)}$` ? `^${escapeRegex(newName)}$` : pattern, template]));
         if (own.length) edits.push({ changes: own, save: this.saveSettings });
         if (provider?.settings) {
             const changes: SettingChange[] = [];

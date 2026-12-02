@@ -388,6 +388,9 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         const defaultFields: TypedNoteWorkflowsSettings["defaultFieldDefinitions"] = Array.isArray(loaded.defaultFieldDefinitions)
             ? loaded.defaultFieldDefinitions : DEFAULT_SETTINGS.defaultFieldDefinitions;
         this.settings.defaultFieldDefinitions = defaultFields.map(field => ({ ...field }));
+        const creationTemplates: TypedNoteWorkflowsSettings["creationTemplateMappings"] =
+            loaded.creationTemplateMappings ?? DEFAULT_SETTINGS.creationTemplateMappings;
+        this.settings.creationTemplateMappings = creationTemplates.map(([pattern, template]) => [pattern, { ...template }]);
         this.settings.noteTypeDesignation = {
             ...DEFAULT_SETTINGS.noteTypeDesignation,
             ...legacyDesignation,

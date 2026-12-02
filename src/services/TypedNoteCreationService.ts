@@ -4,6 +4,7 @@ import { sortEntries } from "../utils/helpers";
 import { computeFilePath, ensureFolderExists, FilePathInfo, validateNewVaultFilePath } from "../utils/pathUtils";
 import { TypedNoteProperty, TypedNotePropertyService } from "./TypedNotePropertyService";
 import { NoteTypeService } from "./NoteTypeService";
+import { renderNoteCreationTemplate } from "./NoteCreationTemplateService";
 
 /** One creation draft owns property values, destination preview, and the final write. */
 export class TypedNoteCreationService {
@@ -82,8 +83,10 @@ export class TypedNoteCreationService {
             throw new Error("The note type schema changed while this form was open. Reopen the creation form to use its current properties.");
         }
         const { path, properties } = await this.prepare(true, allowExisting);
-        const ordered = Object.fromEntries(sortEntries(Object.entries(properties), this.schema.propertyOrder, this.settings.defaultPropertySort));
-        const content = `---\n${stringifyYaml(ordered).trimEnd()}\n---\n${this.body}`;
+        const rendered = await renderNoteCreationTemplate(this.app, this.settings.creationTemplateMappings, this.noteTypeName,
+            properties[this.settings.propertyNames.title] as string, path, properties, this.body);
+        const ordered = Object.fromEntries(sortEntries(Object.entries(rendered.properties), this.schema.propertyOrder, this.settings.defaultPropertySort));
+        const content = `---\n${stringifyYaml(ordered).trimEnd()}\n---\n${rendered.body}`;
         return { path, content };
     }
 

@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import TypedNoteWorkflowsPlugin from "./main";
-import { DEFAULT_SETTINGS } from "./types";
+import { DEFAULT_SETTINGS, NoteCreationTemplate } from "./types";
 import { FIELD_TYPES } from "./schema/fieldTypes";
 
 // ─── Shared template syntax description ───────────────────────────────────────
@@ -38,6 +38,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             { type: "page", name: "Navigation", desc: "Set note list order and wrap-around navigation.", items: this.navigationSettings() },
             { type: "page", name: "Catalogs", desc: "Set default catalog paths, display names, and date columns.", items: this.catalogSettings() },
             { type: "page", name: "Files and folders", desc: "Configure filename dates, title length, and path and filename mappings.", items: this.fileSettings() },
+            { type: "page", name: "Note creation templates", desc: "Map note types to inline templates or Markdown notes in the vault.", items: this.creationTemplateSettings() },
         ];
     }
 
@@ -139,7 +140,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             {
                 name: "Title property",
                 desc: "Property used as the human-readable title of a note. " +
-                    "Referenced as {{ title }} in path and filename templates (LiquidJS syntax).",
+                    "Referenced as {{ title }} in path, filename, and note creation templates (LiquidJS syntax).",
                 render: setting => {
                     setting
                         .addText((text) =>
@@ -435,6 +436,45 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
         ];
     }
 
+    private creationTemplateSettings(): SettingDefinitionItem[] {
+        return [{
+            name: "Creation template mappings",
+            desc: "Map note type patterns to templates. The first matching regex wins. " +
+                "Choose inline text or a vault-relative Markdown note path, including .md. " +
+                "Templates apply to this plugin's creation commands and integrations. No match leaves the body unchanged.",
+            render: setting => {
+                setting.settingEl.addClass("tnw-settings-editor");
+                const help = setting.descEl.createEl("details");
+                help.createEl("summary", { text: "Template variables and examples" });
+                help.createEl("div", { cls: "tnw-code-hint", text: [
+                    TEMPLATE_SYNTAX,
+                    "",
+                    "{{ note-type }} → selected note type, regardless of the configured property name",
+                    "{{ title }} → full title from the creation form",
+                    "{{ filename }} → final filename, including .md",
+                    "{{ basename }} → final filename without .md",
+                    "{{ path }} → final vault-relative path, including filename",
+                    "{{ folder }} → final folder; empty at vault root",
+                    "{{ date }} → the creation draft's YYYYMMDDTHHmm date prefix",
+                    '{{ properties["property name"] }} → original property value, including reserved names',
+                    "$1, $2, … → regex capture groups, expanded before LiquidJS",
+                    "",
+                    "Example inline text:",
+                    "# {{ title }}",
+                    "Type: {{ note-type }}",
+                    '{% for tag in properties.tags %}- {{ tag }}\n{% endfor %}',
+                    "",
+                    "Example Markdown note path: Templates/Article.md (a literal path, not a template).",
+                    "Frontmatter can add properties. Form values, including empty values, take precedence.",
+                    "Template frontmatter does not change the destination or the variables used to render the template.",
+                    "Selected editor text is appended after the rendered template body.",
+                    "Missing notes and invalid regex, LiquidJS, or YAML stop creation before any file is written.",
+                ].join("\n") });
+                this.renderCreationTemplateMappings(setting.controlEl);
+            },
+        }];
+    }
+
     // ── Generic mapping renderer ───────────────────────────────────────────────
 
     /**
@@ -450,17 +490,17 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
      * @param mappings    Reference to the live settings array.
      * @param rowCls      CSS class for each row element.
      * @param patternPh   Placeholder text for the pattern input.
-     * @param templatePh  Placeholder text for the template input.
+     * @param renderTemplate Renders the template value editor for this mapping kind.
      * @param defaultRow  Factory for the default [pattern, template] when adding.
      * @param onUpdate    Called after any mutation so the caller can save + re-render.
      */
-    private renderMappingList(
+    private renderMappingList<T>(
         container: HTMLElement,
-        mappings: [string, string][],
+        mappings: [string, T][],
         rowCls: string,
         patternPh: string,
-        templatePh: string,
-        defaultRow: () => [string, string],
+        renderTemplate: (row: HTMLElement, template: T, update: (value: T) => void) => void,
+        defaultRow: () => [string, T],
         onUpdate: () => Promise<void>
     ): void {
         container.empty();
@@ -563,6 +603,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 value: pattern,
                 placeholder: patternPh,
             });
+            patternInput.setAttr("aria-label", `Mapping ${i + 1} note type pattern`);
             patternInput.addEventListener("change", () => {
                 mappings[i][0] = patternInput.value;
                 void this.plugin.saveSettings();
@@ -571,13 +612,8 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             rowEl.createSpan({ text: "→", cls: "mapping-arrow" });
 
             // ── Template input ───────────────────────────────────────────────
-            const templateInput = rowEl.createEl("input", {
-                type: "text",
-                value: template,
-                placeholder: templatePh,
-            });
-            templateInput.addEventListener("change", () => {
-                mappings[i][1] = templateInput.value;
+            renderTemplate(rowEl, template, value => {
+                mappings[i][1] = value;
                 void this.plugin.saveSettings();
             });
 
@@ -647,13 +683,19 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
 
     // ── Path and filename mapping editors ──────────────────────────────────
 
+    private renderMappingText(row: HTMLElement, value: string, placeholder: string, update: (value: string) => void): void {
+        const input = row.createEl("input", { type: "text", value, placeholder });
+        input.setAttr("aria-label", "Template");
+        input.addEventListener("change", () => update(input.value));
+    }
+
     private renderPathMappings(container: HTMLElement): void {
         this.renderMappingList(
             container,
             this.plugin.settings.pathMappings,
             "path-mapping",
             "Pattern (regex, e.g. ^(.+)$)",
-            "Template (e.g. content/$1 or {% if section %}{{ section }}/{% endif %}$1)",
+            (row, value, update) => this.renderMappingText(row, value, "Template (e.g. content/$1 or {% if section %}{{ section }}/{% endif %}$1)", update),
             () => ["^(.+)$", "content/$1"],
             async () => {
                 await this.plugin.saveSettings();
@@ -668,11 +710,51 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             this.plugin.settings.filenameMappings,
             "filename-mapping",
             "Pattern (regex, e.g. ^.*$)",
-            "Template (e.g. {{ date }}--{{ title }})",
+            (row, value, update) => this.renderMappingText(row, value, "Template (e.g. {{ date }}--{{ title }})", update),
             () => ["^.*$", "{{ date }}--{{ title }}"],
             async () => {
                 await this.plugin.saveSettings();
                 this.renderFilenameMappings(container);
+            }
+        );
+    }
+
+    private renderCreationTemplateMappings(container: HTMLElement): void {
+        container.addClass("tnw-creation-template-mappings");
+        this.renderMappingList(
+            container,
+            this.plugin.settings.creationTemplateMappings,
+            "tnw-creation-template-mapping",
+            "Note type pattern (e.g. ^article$)",
+            (row, template, update) => {
+                const editor = row.createDiv({ cls: "tnw-creation-template-editor" });
+                const source = editor.createEl("select", { attr: { "aria-label": "Template source" } });
+                source.createEl("option", { value: "inline", text: "Inline text" });
+                source.createEl("option", { value: "file", text: "Markdown note in vault" });
+                source.value = template.source;
+                const valueContainer = editor.createDiv();
+                const renderValue = (): void => {
+                    valueContainer.empty();
+                    const input = template.source === "inline"
+                        ? valueContainer.createEl("textarea", { attr: { rows: "6", "aria-label": "Inline creation template" }, placeholder: "# {{ title }}\n\nType: {{ note-type }}" })
+                        : valueContainer.createEl("input", { type: "text", attr: { "aria-label": "Markdown template path" }, placeholder: "Templates/Article.md" });
+                    input.value = template.value;
+                    input.addEventListener("input", () => {
+                        template = { ...template, value: input.value };
+                        update(template);
+                    });
+                };
+                source.addEventListener("change", () => {
+                    template = { ...template, source: source.value as NoteCreationTemplate["source"] };
+                    update(template);
+                    renderValue();
+                });
+                renderValue();
+            },
+            () => ["^.*$", { source: "inline", value: "# {{ title }}\n" }],
+            async () => {
+                await this.plugin.saveSettings();
+                this.renderCreationTemplateMappings(container);
             }
         );
     }

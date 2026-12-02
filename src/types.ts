@@ -26,6 +26,8 @@ export interface TypedNoteWorkflowsSettings {
      * Templates use LiquidJS syntax. `{{ date }}` expands to the YYYYMMDDTHHmm prefix.
      * Examples: "{{ date }}--{{ title }}", "@{{ title }}" */
     filenameMappings: [string, string][];
+    /** Ordered note type patterns mapped to inline Markdown or a vault Markdown path. */
+    creationTemplateMappings: [string, NoteCreationTemplate][];
     /** Properties to look up for date prefix (tried in order, falls back to file ctime) */
     titlePrefixDateProperties: string[];
     /** Default date format */
@@ -53,6 +55,12 @@ export interface TypedNoteWorkflowsSettings {
 export interface DefaultFieldDefinition {
     name: string;
     type: string;
+}
+
+export interface NoteCreationTemplate {
+    source: "inline" | "file";
+    /** Literal Markdown for inline templates; a vault-relative .md path for file templates. */
+    value: string;
 }
 
 /** Options remembered by the note type designation dialog. */
@@ -195,6 +203,7 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
     maxTitleLength: 120,
     pathMappings: [["^(.+)$", "content/$1"]],
     filenameMappings: [["^.*$", "{{ date }}--{{ title }}"]],
+    creationTemplateMappings: [],
     titlePrefixDateProperties: [
         "date-indexed",
         "date-created",

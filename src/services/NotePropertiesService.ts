@@ -1,4 +1,5 @@
-import { App, TFile, Notice, parseYaml } from "obsidian";
+import { App, TFile, Notice } from "obsidian";
+import { parseNoteContent } from "../utils/noteContent";
 import {
     TypedNoteWorkflowsSettings,
     CleanupOptions,
@@ -56,15 +57,7 @@ export class NotePropertiesService {
     /** Parse current disk content; the properties cache can lag behind a previous write. */
     async readProperties(file: TFile): Promise<Record<string, unknown>> {
         const content = await this.app.vault.read(file);
-        const opening = /^\uFEFF?---[ \t]*\r?\n/.exec(content);
-        if (!opening) return {};
-        const rest = content.slice(opening[0].length);
-        const closing = /^(?:---|\.\.\.)[ \t]*\r?$/m.exec(rest);
-        if (!closing) throw new Error("The YAML property block has no closing delimiter");
-        const parsed: unknown = parseYaml(rest.slice(0, closing.index));
-        if (parsed == null) return {};
-        if (typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("The YAML property block must contain named properties");
-        return parsed as Record<string, unknown>;
+        return parseNoteContent(content).properties;
     }
 
     /** Explicit deletions are limited to legacy properties outside the applicable schema. */

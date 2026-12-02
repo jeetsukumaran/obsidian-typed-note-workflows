@@ -104,7 +104,8 @@ async function host({ source = "none", settings = {}, providerSettings = {}, fil
 for (const source of ["none", "fileclass", "metadata-menu"]) {
     test(`${source}: registered rename command migrates schema, every declaration, and settings`, async () => {
         const env = await host({ source, providerSettings: { globalFileClass: "old", fileClassQueries: [{ id: "q", fileClassName: "old", query: "dv.pages()" }] },
-            settings: { noteTypeDesignation: { targetNoteType: "old" }, pathMappings: [["^old$", "same/folder"], ["^(.+)$", "content/$1"]], filenameMappings: [["^old$", "{{ title }}"]] },
+            settings: { noteTypeDesignation: { targetNoteType: "old" }, pathMappings: [["^old$", "same/folder"], ["^(.+)$", "content/$1"]], filenameMappings: [["^old$", "{{ title }}"]],
+                creationTemplateMappings: [["^old$", { source: "file", value: "templates/old.md" }], ["^old", { source: "inline", value: "old {{ title }}" }]] },
             files: {
                 "types/child.md": { extends: "old", fields: [] },
                 "types/parent.md": { fields: [], savedViews: [{ name: "old", children: ["old", "other"], filters: "old" }] },
@@ -132,6 +133,7 @@ for (const source of ["none", "fileclass", "metadata-menu"]) {
         assert.equal(env.saved.noteTypeDesignation.targetNoteType, "new");
         assert.deepEqual(env.saved.pathMappings, [["^new$", "same/folder"], ["^(.+)$", "content/$1"]]);
         assert.deepEqual(env.saved.filenameMappings, [["^new$", "{{ title }}"]]);
+        assert.deepEqual(env.saved.creationTemplateMappings, [["^new$", { source: "file", value: "templates/old.md" }], ["^old", { source: "inline", value: "old {{ title }}" }]]);
         if (env.provider) {
             assert.equal(env.provider.settings.globalFileClass, "new");
             assert.equal(env.providerSaves.at(-1).globalFileClass, "new");
