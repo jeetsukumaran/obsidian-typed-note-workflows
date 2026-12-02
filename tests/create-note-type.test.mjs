@@ -205,8 +205,10 @@ test("schema source changes invalidate an open creation dialog", async () => {
 test("default field settings support adding, editing, reordering, deleting, and reload", async () => {
     const env = await designationHost();
     const tab = env.settingTabs[0];
-    tab.display();
-    const list = tab.containerEl.children.find(element => element.rows.some(row => row.name === "Field 1"));
+    const page = tab.getSettingDefinitions().find(item => item.name === "Note types");
+    const definition = page.items.find(item => item.name === "Default field definitions");
+    const list = tab.containerEl.createDiv();
+    definition.render({ settingEl: tab.containerEl, controlEl: list });
     const field = index => list.rows.find(row => row.name === `Field ${index + 1}`);
     const action = (index, tooltip) => field(index).controls.find(control => control.tooltip === tooltip).click();
     const add = () => list.rows.flatMap(row => row.controls).find(control => control.text === "Add field").click();

@@ -121,7 +121,7 @@ async function fixture({
         parseYaml: text => JSON.parse(text),
         Modal: class {},
         SuggestModal: class {},
-        PluginSettingTab: class {},
+        PluginSettingTab: class { constructor() { this.containerEl = { addClass() {} }; } },
         Notice: class { constructor(message) { notices.push(message); } },
         moment: () => ({ format: value => `formatted:${value}` }),
     };

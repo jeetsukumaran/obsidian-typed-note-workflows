@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import TypedNoteWorkflowsPlugin from "./main";
 import { DEFAULT_SETTINGS } from "./types";
 import { FIELD_TYPES } from "./schema/fieldTypes";
@@ -28,75 +28,89 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
     constructor(app: App, plugin: TypedNoteWorkflowsPlugin) {
         super(app, plugin);
         this.plugin = plugin;
+        this.containerEl.addClass("tnw-settings");
     }
 
-    display(): void {
-        const { containerEl } = this;
-        containerEl.empty();
+    override getSettingDefinitions(): SettingDefinitionItem[] {
+        return [
+            { type: "page", name: "Note types", desc: "Choose schema sources, definition folders, and default fields.", items: this.noteTypeSettings() },
+            { type: "page", name: "Properties", desc: "Configure property names, sorting, and date formatting.", items: this.propertySettings() },
+            { type: "page", name: "Navigation", desc: "Set note list order and wrap-around navigation.", items: this.navigationSettings() },
+            { type: "page", name: "Catalogs", desc: "Set default catalog paths, display names, and date columns.", items: this.catalogSettings() },
+            { type: "page", name: "Files and folders", desc: "Configure filename dates, title length, and path and filename mappings.", items: this.fileSettings() },
+        ];
+    }
 
-        // ── Note type definitions ──────────────────────────────────────────────────
-        new Setting(containerEl).setName("Note type definitions").setHeading();
+    private noteTypeSettings(): SettingDefinitionItem[] {
+        return [
+            {
+                name: "Schema source",
+                desc: "Automatic selection prefers Fileclass, then Metadata Menu, then standalone schema files.",
+                render: setting => {
+                    setting
+                        .addDropdown(dropdown => dropdown
+                            .addOption("auto", "Automatic")
+                            .addOption("fileclass", "Fileclass")
+                            // eslint-disable-next-line obsidianmd/ui/sentence-case -- Published plugin name.
+                            .addOption("metadata-menu", "Metadata Menu")
+                            .addOption("standalone", "Standalone")
+                            .setValue(this.plugin.settings.schemaSource)
+                            .onChange(async value => {
+                                this.plugin.settings.schemaSource = value as typeof this.plugin.settings.schemaSource;
+                                await this.plugin.saveSettings();
+                                this.update();
+                            }));
+                },
+            },
+            {
+                name: "Note types path",
+                desc: "Vault path to a folder of note type definition notes. " +
+                    "Each note's filename becomes a note type name and its properties " +
+                    "define the schema for notes of that type. " +
+                    "Leave empty to read from the selected schema integration.",
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder("")
+                                .setValue(this.plugin.settings.noteTypesPath || "")
+                                .onChange(async (value) => {
+                                    this.plugin.settings.noteTypesPath = value || null;
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Fallback note types path",
+                desc: "Folder used for standalone schemas when no note types path is set. " +
+                    "Defaults to '" + DEFAULT_SETTINGS.noteTypesPathFallback + "'.",
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(DEFAULT_SETTINGS.noteTypesPathFallback)
+                                .setValue(this.plugin.settings.noteTypesPathFallback)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.noteTypesPathFallback =
+                                        value || DEFAULT_SETTINGS.noteTypesPathFallback;
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Default field definitions",
+                desc: "Fields offered when creating a new note type. Edit names and types, and use the arrows to change their order. Configure advanced field options in the created definition.",
+                render: setting => {
+                    setting.settingEl.addClass("tnw-settings-editor");
+                    this.renderDefaultFields(setting.controlEl);
+                },
+            },
+        ];
+    }
 
-        new Setting(containerEl)
-            .setName("Schema source")
-            // Plugin names retain their published capitalization.
-            // eslint-disable-next-line obsidianmd/ui/sentence-case
-            .setDesc("Automatic selection prefers Fileclass, then Metadata Menu, then standalone schema files.")
-            .addDropdown(dropdown => dropdown
-                .addOption("auto", "Automatic")
-                .addOption("fileclass", "Fileclass")
-                // eslint-disable-next-line obsidianmd/ui/sentence-case -- Published plugin name.
-                .addOption("metadata-menu", "Metadata Menu")
-                .addOption("standalone", "Standalone")
-                .setValue(this.plugin.settings.schemaSource)
-                .onChange(async value => {
-                    this.plugin.settings.schemaSource = value as typeof this.plugin.settings.schemaSource;
-                    await this.plugin.saveSettings();
-                    this.display();
-                }));
-
-        new Setting(containerEl)
-            .setName("Note types path")
-            .setDesc(
-                "Vault path to a folder of note type definition notes. " +
-                "Each note's filename becomes a note type name and its properties " +
-                "define the schema for notes of that type. " +
-                "Leave empty to read from the selected schema integration."
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder("")
-                    .setValue(this.plugin.settings.noteTypesPath || "")
-                    .onChange(async (value) => {
-                        this.plugin.settings.noteTypesPath = value || null;
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Fallback note types path")
-            .setDesc(
-                "Folder used for standalone schemas when no note types path is set. " +
-                "Defaults to '" + DEFAULT_SETTINGS.noteTypesPathFallback + "'."
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder(DEFAULT_SETTINGS.noteTypesPathFallback)
-                    .setValue(this.plugin.settings.noteTypesPathFallback)
-                    .onChange(async (value) => {
-                        this.plugin.settings.noteTypesPathFallback =
-                            value || DEFAULT_SETTINGS.noteTypesPathFallback;
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl).setName("Default field definitions").setHeading()
-            .setDesc("Fields offered when creating a new note type. Edit names and types, and use the arrows to change their order. Configure advanced field options in the created definition.");
-        this.renderDefaultFields(containerEl.createDiv());
-
-        // ── Property Names ───────────────────────────────────────────────────────
-        new Setting(containerEl).setName("Property names").setHeading();
-
+    private propertySettings(): SettingDefinitionItem[] {
         const resolvedNoteTypeProperty = this.plugin.noteTypeService.getNoteTypePropertyName();
         const noteTypePropertyDesc = this.plugin.settings.propertyNames.noteType
             ? "Property that identifies the note type. " +
@@ -104,316 +118,321 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             : "Property that identifies the note type. " +
               `Resolved as "${resolvedNoteTypeProperty}" using the selected schema source. ` +
               "Set manually to override.";
+        return [
+            {
+                name: "Note type property",
+                desc: noteTypePropertyDesc,
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(resolvedNoteTypeProperty)
+                                .setValue(this.plugin.settings.propertyNames.noteType)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.propertyNames.noteType = value.trim();
+                                    await this.plugin.saveSettings();
+                                    this.update();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Title property",
+                desc: "Property used as the human-readable title of a note. " +
+                    "Referenced as {{ title }} in path and filename templates (LiquidJS syntax).",
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(DEFAULT_SETTINGS.propertyNames.title)
+                                .setValue(this.plugin.settings.propertyNames.title)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.propertyNames.title =
+                                        value || DEFAULT_SETTINGS.propertyNames.title;
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Default property sort",
+                desc: "Sort order applied by 'Note properties: Sort' when no explicit order is requested. " +
+                    "'Schema order' follows the property sequence defined in the note type definition; " +
+                    "'Alphabetical' sorts A–Z regardless of schema.",
+                render: setting => {
+                    setting
+                        .addDropdown((dropdown) =>
+                            dropdown
+                                .addOption("schema", "Schema order")
+                                .addOption("alphabetical", "Alphabetical")
+                                .setValue(this.plugin.settings.defaultPropertySort)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.defaultPropertySort = value as "schema" | "alphabetical";
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Date format",
+                desc: "Moment.js format string used when writing date properties into new notes. " +
+                    "Example: 'YYYY-MM-DDTHH:mm' produces '2024-03-15T09:30'.",
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(DEFAULT_SETTINGS.dateFormat)
+                                .setValue(this.plugin.settings.dateFormat)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.dateFormat =
+                                        value || DEFAULT_SETTINGS.dateFormat;
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+        ];
+    }
 
-        new Setting(containerEl)
-            .setName("Note type property")
-            .setDesc(noteTypePropertyDesc)
-            .addText((text) =>
-                text
-                    .setPlaceholder(resolvedNoteTypeProperty)
-                    .setValue(this.plugin.settings.propertyNames.noteType)
-                    .onChange(async (value) => {
-                        this.plugin.settings.propertyNames.noteType = value.trim();
-                        await this.plugin.saveSettings();
-                        this.display();
-                    })
-            );
+    private navigationSettings(): SettingDefinitionItem[] {
+        return [
+            {
+                name: "Wrap around navigation",
+                desc: "When navigating past the last note of a note type, wrap around to the first (and vice versa). " +
+                    "Disable to stop at the boundary.",
+                render: setting => {
+                    setting
+                        .addToggle((toggle) =>
+                            toggle
+                                .setValue(this.plugin.settings.wrapAround)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.wrapAround = value;
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Typed note list sort direction",
+                desc: "Sort order for file lists shown when navigating or opening notes by note type. " +
+                    "Descending places the most recent timestamped filenames first, " +
+                    "which is usually the most useful order.",
+                render: setting => {
+                    setting
+                        .addDropdown((dropdown) =>
+                            dropdown
+                                .addOption("desc", "Descending (newest first)")
+                                .addOption("asc", "Ascending (oldest first)")
+                                .setValue(this.plugin.settings.typedNoteSortDirection)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.typedNoteSortDirection = value as "asc" | "desc";
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+        ];
+    }
 
-        new Setting(containerEl)
-            .setName("Title property")
-            .setDesc(
-                "Property used as the human-readable title of a note. " +
-                "Referenced as {{ title }} in path and filename templates (LiquidJS syntax)."
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder(DEFAULT_SETTINGS.propertyNames.title)
-                    .setValue(this.plugin.settings.propertyNames.title)
-                    .onChange(async (value) => {
-                        this.plugin.settings.propertyNames.title =
-                            value || DEFAULT_SETTINGS.propertyNames.title;
-                        await this.plugin.saveSettings();
-                    })
-            );
+    private catalogSettings(): SettingDefinitionItem[] {
+        return [
+            {
+                name: "Catalog directory",
+                desc: "Vault folder where catalog files are created. " +
+                    "Leave empty to place catalogs in the vault root. " +
+                    "Folders are created automatically as needed. " +
+                    "Use {{ note-type }} in LiquidJS syntax to insert the note type name.",
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder("(vault root)")
+                                .setValue(this.plugin.settings.catalogDir)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.catalogDir = value.trim();
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Catalog filename",
+                desc: "Filename template for new catalog files (must end with .base). " +
+                    "Example: 'catalog.{{ note-type }}.base'.",
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(DEFAULT_SETTINGS.catalogFilename)
+                                .setValue(this.plugin.settings.catalogFilename)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.catalogFilename =
+                                        value || DEFAULT_SETTINGS.catalogFilename;
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Remap property names to display names",
+                desc: "Default for the per-catalog checkbox. " +
+                    "When on, newly created catalogs register sentence-case display names for all schema properties " +
+                    "(e.g. \"workflow-effort\" → \"Workflow effort\"). " +
+                    "Can be overridden each time in the catalog creation dialog.",
+                render: setting => {
+                    setting
+                        .addToggle((toggle) =>
+                            toggle
+                                .setValue(this.plugin.settings.catalogRemapDisplayNames)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.catalogRemapDisplayNames = value;
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Include \"date created\" column (file.ctime)",
+                desc: "Append a creation-date column to generated catalogs by default. " +
+                    "The text input sets the default display name for the column header.",
+                render: setting => {
+                    setting
+                        .addToggle((toggle) =>
+                            toggle
+                                .setValue(this.plugin.settings.catalogCtimeProperty.enabled)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.catalogCtimeProperty = {
+                                        ...this.plugin.settings.catalogCtimeProperty,
+                                        enabled: value,
+                                    };
+                                    await this.plugin.saveSettings();
+                                })
+                        )
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(DEFAULT_SETTINGS.catalogCtimeProperty.displayName)
+                                .setValue(this.plugin.settings.catalogCtimeProperty.displayName)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.catalogCtimeProperty = {
+                                        ...this.plugin.settings.catalogCtimeProperty,
+                                        displayName: value || DEFAULT_SETTINGS.catalogCtimeProperty.displayName,
+                                    };
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Include \"date modified\" column (file.mtime)",
+                desc: "Append a last-modified column to generated catalogs by default. " +
+                    "The text input sets the default display name for the column header.",
+                render: setting => {
+                    setting
+                        .addToggle((toggle) =>
+                            toggle
+                                .setValue(this.plugin.settings.catalogMtimeProperty.enabled)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.catalogMtimeProperty = {
+                                        ...this.plugin.settings.catalogMtimeProperty,
+                                        enabled: value,
+                                    };
+                                    await this.plugin.saveSettings();
+                                })
+                        )
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(DEFAULT_SETTINGS.catalogMtimeProperty.displayName)
+                                .setValue(this.plugin.settings.catalogMtimeProperty.displayName)
+                                .onChange(async (value) => {
+                                    this.plugin.settings.catalogMtimeProperty = {
+                                        ...this.plugin.settings.catalogMtimeProperty,
+                                        displayName: value || DEFAULT_SETTINGS.catalogMtimeProperty.displayName,
+                                    };
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+        ];
+    }
 
-        // ── Behaviour ─────────────────────────────────────────────────────────
-        new Setting(containerEl).setName("Behaviour").setHeading();
-
-        new Setting(containerEl)
-            .setName("Wrap around navigation")
-            .setDesc(
-                "When navigating past the last note of a note type, wrap around to the first (and vice versa). " +
-                "Disable to stop at the boundary."
-            )
-            .addToggle((toggle) =>
-                toggle
-                    .setValue(this.plugin.settings.wrapAround)
-                    .onChange(async (value) => {
-                        this.plugin.settings.wrapAround = value;
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Default property sort")
-            .setDesc(
-                "Sort order applied by 'Note properties: Sort' when no explicit order is requested. " +
-                "'Schema order' follows the property sequence defined in the note type definition; " +
-                "'Alphabetical' sorts A–Z regardless of schema."
-            )
-            .addDropdown((dropdown) =>
-                dropdown
-                    .addOption("schema", "Schema order")
-                    .addOption("alphabetical", "Alphabetical")
-                    .setValue(this.plugin.settings.defaultPropertySort)
-                    .onChange(async (value) => {
-                        this.plugin.settings.defaultPropertySort = value as "schema" | "alphabetical";
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Typed note list sort direction")
-            .setDesc(
-                "Sort order for file lists shown when navigating or opening notes by note type. " +
-                "Descending places the most recent timestamped filenames first, " +
-                "which is usually the most useful order."
-            )
-            .addDropdown((dropdown) =>
-                dropdown
-                    .addOption("desc", "Descending (newest first)")
-                    .addOption("asc", "Ascending (oldest first)")
-                    .setValue(this.plugin.settings.typedNoteSortDirection)
-                    .onChange(async (value) => {
-                        this.plugin.settings.typedNoteSortDirection = value as "asc" | "desc";
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Maximum title length")
-            .setDesc(
-                "Maximum number of characters taken from the title property when constructing filenames. " +
-                "Longer titles are truncated at this limit before sanitisation."
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder(String(DEFAULT_SETTINGS.maxTitleLength))
-                    .setValue(String(this.plugin.settings.maxTitleLength))
-                    .onChange(async (value) => {
-                        const num = parseInt(value);
-                        if (!isNaN(num) && num > 0) {
-                            this.plugin.settings.maxTitleLength = num;
-                            await this.plugin.saveSettings();
-                        }
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Date format")
-            .setDesc(
-                "Moment.js format string used when writing date properties into new notes. " +
-                "Example: 'YYYY-MM-DDTHH:mm' produces '2024-03-15T09:30'."
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder(DEFAULT_SETTINGS.dateFormat)
-                    .setValue(this.plugin.settings.dateFormat)
-                    .onChange(async (value) => {
-                        this.plugin.settings.dateFormat =
-                            value || DEFAULT_SETTINGS.dateFormat;
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Date prefix source properties")
-            .setDesc(
-                "Properties to check (in order) when determining the date used in a filename prefix during reshelving. " +
-                "The first property that contains a valid date wins. " +
-                "Falls back to the file's creation time if none are found. " +
-                "One property name per line."
-            )
-            .addTextArea((text) =>
-                text
-                    .setPlaceholder(
-                        DEFAULT_SETTINGS.titlePrefixDateProperties.join("\n")
-                    )
-                    .setValue(
-                        this.plugin.settings.titlePrefixDateProperties.join("\n")
-                    )
-                    .onChange(async (value) => {
-                        this.plugin.settings.titlePrefixDateProperties = value
-                            .split("\n")
-                            .map((s) => s.trim())
-                            .filter((s) => s.length > 0);
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        // ── Typed note catalog defaults ───────────────────────────────────────────
-        new Setting(containerEl).setName("Typed note catalog defaults").setHeading();
-
-        const catalogDesc = containerEl.createEl("p", { cls: "setting-item-description" });
-        catalogDesc.createEl("span", {
-            text:
-                "Default paths used when creating a new typed note catalog (.base file). " +
-                "Use {{ note-type }} in LiquidJS syntax to insert the selected note type name.",
-        });
-
-        new Setting(containerEl)
-            .setName("Catalog directory")
-            .setDesc(
-                "Vault folder where catalog files are created. " +
-                "Leave empty to place catalogs in the vault root. " +
-                "Folders are created automatically as needed. " +
-                "Use {{ note-type }} in LiquidJS syntax to insert the note type name."
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder("(vault root)")
-                    .setValue(this.plugin.settings.catalogDir)
-                    .onChange(async (value) => {
-                        this.plugin.settings.catalogDir = value.trim();
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Catalog filename")
-            .setDesc(
-                "Filename template for new catalog files (must end with .base). " +
-                "Example: 'catalog.{{ note-type }}.base'."
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder(DEFAULT_SETTINGS.catalogFilename)
-                    .setValue(this.plugin.settings.catalogFilename)
-                    .onChange(async (value) => {
-                        this.plugin.settings.catalogFilename =
-                            value || DEFAULT_SETTINGS.catalogFilename;
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Remap property names to display names")
-            .setDesc(
-                "Default for the per-catalog checkbox. " +
-                "When on, newly created catalogs register sentence-case display names for all schema properties " +
-                "(e.g. \"workflow-effort\" → \"Workflow effort\"). " +
-                "Can be overridden each time in the catalog creation dialog."
-            )
-            .addToggle((toggle) =>
-                toggle
-                    .setValue(this.plugin.settings.catalogRemapDisplayNames)
-                    .onChange(async (value) => {
-                        this.plugin.settings.catalogRemapDisplayNames = value;
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Include \"date created\" column (file.ctime)")
-            .setDesc(
-                "Append a creation-date column to generated catalogs by default. " +
-                "The text input sets the default display name for the column header."
-            )
-            .addToggle((toggle) =>
-                toggle
-                    .setValue(this.plugin.settings.catalogCtimeProperty.enabled)
-                    .onChange(async (value) => {
-                        this.plugin.settings.catalogCtimeProperty = {
-                            ...this.plugin.settings.catalogCtimeProperty,
-                            enabled: value,
-                        };
-                        await this.plugin.saveSettings();
-                    })
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder(DEFAULT_SETTINGS.catalogCtimeProperty.displayName)
-                    .setValue(this.plugin.settings.catalogCtimeProperty.displayName)
-                    .onChange(async (value) => {
-                        this.plugin.settings.catalogCtimeProperty = {
-                            ...this.plugin.settings.catalogCtimeProperty,
-                            displayName: value || DEFAULT_SETTINGS.catalogCtimeProperty.displayName,
-                        };
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        new Setting(containerEl)
-            .setName("Include \"date modified\" column (file.mtime)")
-            .setDesc(
-                "Append a last-modified column to generated catalogs by default. " +
-                "The text input sets the default display name for the column header."
-            )
-            .addToggle((toggle) =>
-                toggle
-                    .setValue(this.plugin.settings.catalogMtimeProperty.enabled)
-                    .onChange(async (value) => {
-                        this.plugin.settings.catalogMtimeProperty = {
-                            ...this.plugin.settings.catalogMtimeProperty,
-                            enabled: value,
-                        };
-                        await this.plugin.saveSettings();
-                    })
-            )
-            .addText((text) =>
-                text
-                    .setPlaceholder(DEFAULT_SETTINGS.catalogMtimeProperty.displayName)
-                    .setValue(this.plugin.settings.catalogMtimeProperty.displayName)
-                    .onChange(async (value) => {
-                        this.plugin.settings.catalogMtimeProperty = {
-                            ...this.plugin.settings.catalogMtimeProperty,
-                            displayName: value || DEFAULT_SETTINGS.catalogMtimeProperty.displayName,
-                        };
-                        await this.plugin.saveSettings();
-                    })
-            );
-
-        // ── Path Mappings ─────────────────────────────────────────────────────
-        new Setting(containerEl).setName("Path mappings").setHeading();
-
-        const pathDesc = containerEl.createEl("p", { cls: "setting-item-description" });
-        pathDesc.createEl("span", {
-            text: "Map the note type value to a destination folder. " +
-                  "The pattern is a regex matched against the note type property value; " +
-                  "the first matching rule wins. " +
-                  "Regex capture groups are available as $1, $2, … in the template.",
-        });
-        pathDesc.createEl("br");
-        pathDesc.createEl("br");
-        pathDesc.createEl("span", { text: "Example: pattern ^(.+)$ → template content/$1 puts every note type under content/<note-type>." });
-        pathDesc.createEl("br");
-        pathDesc.createEl("br");
-        pathDesc.createEl("span", { text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
-
-        const mappingsContainer = containerEl.createDiv({ cls: "path-mappings" });
-        this.renderPathMappings(mappingsContainer);
-
-        // ── Filename Mappings ─────────────────────────────────────────────────
-        new Setting(containerEl).setName("Filename mappings").setHeading();
-
-        const filenameDesc = containerEl.createEl("p", { cls: "setting-item-description" });
-        filenameDesc.createEl("span", {
-            text: "Map the note type value to a filename template. " +
-                  "The first matching pattern wins. " +
-                  "{{ date }} expands to the YYYYMMDDTHHmm date prefix. " +
-                  "Any property is available as a LiquidJS variable.",
-        });
-        filenameDesc.createEl("br");
-        filenameDesc.createEl("br");
-        filenameDesc.createEl("span", {
-            text: "Example: {{ date }}--{{ title }} produces '20240315T0930--My Note'.",
-        });
-        filenameDesc.createEl("br");
-        filenameDesc.createEl("br");
-        filenameDesc.createEl("span", { text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
-
-        const filenameMappingsContainer = containerEl.createDiv({ cls: "filename-mappings" });
-        this.renderFilenameMappings(filenameMappingsContainer);
+    private fileSettings(): SettingDefinitionItem[] {
+        return [
+            {
+                name: "Maximum title length",
+                desc: "Maximum number of characters taken from the title property when constructing filenames. " +
+                    "Longer titles are truncated at this limit before sanitisation.",
+                render: setting => {
+                    setting
+                        .addText((text) =>
+                            text
+                                .setPlaceholder(String(DEFAULT_SETTINGS.maxTitleLength))
+                                .setValue(String(this.plugin.settings.maxTitleLength))
+                                .onChange(async (value) => {
+                                    const num = parseInt(value);
+                                    if (!isNaN(num) && num > 0) {
+                                        this.plugin.settings.maxTitleLength = num;
+                                        await this.plugin.saveSettings();
+                                    }
+                                })
+                        );
+                },
+            },
+            {
+                name: "Date prefix source properties",
+                desc: "Properties to check (in order) when determining the date used in a filename prefix during reshelving. " +
+                    "The first property that contains a valid date wins. " +
+                    "Falls back to the file's creation time if none are found. " +
+                    "One property name per line.",
+                render: setting => {
+                    setting
+                        .addTextArea((text) =>
+                            text
+                                .setPlaceholder(
+                                    DEFAULT_SETTINGS.titlePrefixDateProperties.join("\n")
+                                )
+                                .setValue(
+                                    this.plugin.settings.titlePrefixDateProperties.join("\n")
+                                )
+                                .onChange(async (value) => {
+                                    this.plugin.settings.titlePrefixDateProperties = value
+                                        .split("\n")
+                                        .map((s) => s.trim())
+                                        .filter((s) => s.length > 0);
+                                    await this.plugin.saveSettings();
+                                })
+                        );
+                },
+            },
+            {
+                name: "Path mappings",
+                desc: "Map the note type value to a destination folder. " +
+                    "The first matching regex wins; capture groups are available as $1, $2, … in the template. " +
+                    "Example: ^(.+)$ → content/$1 puts every note type under content/<note-type>.",
+                render: setting => {
+                    setting.settingEl.addClass("tnw-settings-editor");
+                    const help = setting.descEl.createEl("details");
+                    help.createEl("summary", { text: "Template syntax and examples" });
+                    help.createEl("div", { text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
+                    setting.controlEl.addClass("path-mappings");
+                    this.renderPathMappings(setting.controlEl);
+                },
+            },
+            {
+                name: "Filename mappings",
+                desc: "Map the note type value to a filename template. The first matching pattern wins. " +
+                    "{{ date }} expands to the YYYYMMDDTHHmm date prefix; any property is available as a LiquidJS variable. " +
+                    "Example: {{ date }}--{{ title }} produces '20240315T0930--My Note'.",
+                render: setting => {
+                    setting.settingEl.addClass("tnw-settings-editor");
+                    const help = setting.descEl.createEl("details");
+                    help.createEl("summary", { text: "Template syntax and examples" });
+                    help.createEl("div", { text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
+                    setting.controlEl.addClass("filename-mappings");
+                    this.renderFilenameMappings(setting.controlEl);
+                },
+            },
+        ];
     }
 
     // ── Generic mapping renderer ───────────────────────────────────────────────

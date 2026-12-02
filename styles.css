@@ -1,5 +1,35 @@
 /* Typed Note Workflows plugin styles */
 
+/* Editors inside native settings subpages */
+.tnw-settings-editor {
+    display: block;
+}
+
+.tnw-settings-editor > .setting-item-info {
+    margin-right: 0;
+}
+
+.tnw-settings-editor > .setting-item-control {
+    display: block;
+    margin-top: 1em;
+}
+
+.tnw-settings-editor .setting-item-control .setting-item-control {
+    flex-wrap: wrap;
+}
+
+.tnw-settings-editor input,
+.tnw-settings-editor select {
+    max-width: 100%;
+}
+
+.tnw-settings-editor .tnw-code-hint {
+    margin-top: 0.5em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-monospace);
+}
+
 /* Type rename dialog */
 .tnw-rename-note-type-status {
     overflow-wrap: anywhere;

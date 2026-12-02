@@ -1,6 +1,6 @@
 # Typed Note Workflows
 
-An Obsidian plugin for creating, navigating, and organizing typed notes.
+An Obsidian plugin for creating, navigating, and organizing typed notes. Requires Obsidian 1.13.0 or later.
 
 Typed Note Workflows uses fileClass schemas to create and curate typed notes, including their filenames, locations, and properties. It supports [Fileclass](https://github.com/mdelobelle/fileclass), [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and standalone schema files.
 
@@ -725,7 +725,9 @@ Closes all open tabs except one and collapses the file explorer. A quick reset t
 
 ## Settings reference
 
-### Note type definitions
+Open **Settings → Typed Note Workflows** and select a subpage. Obsidian supplies the page navigation and includes the settings in its global settings search. Changes save as you edit.
+
+### Note types
 
 | Setting | Description | Default |
 |---|---|---|
@@ -734,25 +736,23 @@ Closes all open tabs except one and collapses the file explorer. A quick reset t
 | **Fallback note types path** | Standalone schema folder when no Note types path is set. | `system/schema/note-types` |
 | **Default field definitions** | Ordered names and field types offered by **Create new note type**; add, delete, and reorder entries in settings. | `title` (`Input`) |
 
-### Property names
+### Properties
 
 | Setting | Description | Default |
 |---|---|---|
 | **Note type property** | Property that records the note type. Read from the selected integration; standalone defaults to `fileClass`. | *(auto)* |
 | **Title property** | Property used as the human-readable title of a note. Referenced as `{{ title }}` in path and filename templates. | `title` |
+| **Default property sort** | Sort order used by *Note properties: Sort* and the non-interactive clean commands. | Schema order |
+| **Date format** | Moment.js format string for date properties written into new notes. | `YYYY-MM-DDTHH:mm` |
 
-### Behaviour
+### Navigation
 
 | Setting | Description | Default |
 |---|---|---|
 | **Wrap around navigation** | When navigating past the last note of a note type, wrap to the first (and vice versa). | On |
-| **Default property sort** | Sort order used by *Note properties: Sort* and the non-interactive clean commands. | Schema order |
 | **Typed note list sort direction** | Order for note lists in *Navigate: Open typed note by type* and navigation. Descending puts the most recent date-prefixed filenames first. | Descending |
-| **Maximum title length** | Maximum characters taken from the title property when constructing filenames. Longer titles are truncated at this limit. | `120` |
-| **Date format** | Moment.js format string for date properties written into new notes. | `YYYY-MM-DDTHH:mm` |
-| **Date prefix source properties** | Properties checked (in order) for the date used in filename prefixes when reshelving. Falls back to file creation time. One property per line. | `date-indexed`, `date-created`, `created-date`, `created`, `date` |
 
-### Typed note catalog defaults
+### Catalogs
 
 Pre-filled defaults for the *Note type: Create catalog* command's dialog, overridable at creation time.
 
@@ -764,7 +764,14 @@ Pre-filled defaults for the *Note type: Create catalog* command's dialog, overri
 | **Include "date created" column** | Add a `file.ctime` column to new catalogs, with configurable display name. | On / `Date file created` |
 | **Include "date modified" column** | Add a `file.mtime` column to new catalogs, with configurable display name. | On / `Date file modified` |
 
-### Path mappings
+### Files and folders
+
+| Setting | Description | Default |
+|---|---|---|
+| **Maximum title length** | Maximum characters taken from the title property when constructing filenames. Longer titles are truncated at this limit. | `120` |
+| **Date prefix source properties** | Properties checked (in order) for the date used in filename prefixes when reshelving. Falls back to file creation time. One property per line. | `date-indexed`, `date-created`, `created-date`, `created`, `date` |
+
+#### Path mappings
 
 Controls which vault folder a typed note is filed into, based on its note type value. Each mapping is a **[regex pattern, LiquidJS template]** pair. The first pattern that matches the note type value wins.
 
@@ -779,7 +786,7 @@ Regex capture groups are available as `$1`, `$2`, etc. All properties are availa
 
 Mappings can be reordered by drag-and-drop. The default maps every note type to `content/<note-type>`.
 
-### Filename mappings
+#### Filename mappings
 
 Controls how typed notes are named, based on their note type. Same **[regex pattern, LiquidJS template]** structure as path mappings. `{{ date }}` expands to a `YYYYMMDDTHHmm` timestamp; all properties are available as variables.
 
