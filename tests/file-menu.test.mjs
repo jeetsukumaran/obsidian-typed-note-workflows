@@ -29,6 +29,7 @@ for (const active of [false, true]) {
             if (action.startsWith("Clean")) delete expected.blank;
             if (strict) delete expected.extra;
             assert.deepEqual(env.frontmatter, expected);
+            if (action !== "Append missing" && action !== "Prepend missing") assert.equal(Object.keys(env.frontmatter)[0], "fileClass");
             assert.equal(env.writes.length, 1);
             assert.equal(env.renames.length, 0);
             assert.equal(confirmations, action === "Clean (interactive)" ? 1 : 0);

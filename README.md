@@ -285,17 +285,27 @@ to leave all files unchanged.
 
 Reorders the active note's properties using the default sort mode from settings (schema order or alphabetical). Equivalent to running *Note properties: Sort (schema order)* or *Note properties: Sort (alphabetical)* depending on your **Default property sort** setting.
 
+**Place note type property first** is enabled by default, including for existing
+installations. Every schema or alphabetical sort places the configured note type
+property (`fileClass`, its integration alias, or your manual override) first when
+present, then sorts the remaining properties. The type property does not need a
+schema declaration. This applies to sort commands, sorted insertion, cleanup,
+designation, bulk curation, and new-note creation. Sorting never adds a missing
+type property or changes its value. Disable this setting to include the type
+property in the ordinary sort order. Append, prepend, and **Do not sort** retain
+their placement rules.
+
 ---
 
 ### Note properties: Sort (schema order)
 
-Reorders properties to match the sequence defined in the note type schema. Properties not present in the schema are moved to the end.
+Places the note type property first when enabled, then orders the remaining properties by the note type schema. Other properties not present in the schema are moved to the end in alphabetical order.
 
 ---
 
 ### Note properties: Sort (alphabetical)
 
-Reorders properties A–Z, regardless of schema.
+Places the note type property first when enabled, then orders the remaining properties A–Z, regardless of schema.
 
 ---
 
@@ -308,8 +318,8 @@ A property is missing only when its key is absent.
 
 | Command (after the `Typed Note Workflows:` prefix) | Property order |
 |---|---|
-| Note properties: Insert missing (alphabetical) | Sorts all properties A–Z, including existing properties. |
-| Note properties: Insert missing (schema order) | Sorts all properties by schema order, then places other properties alphabetically at the end. |
+| Note properties: Insert missing (alphabetical) | Places the note type property first when enabled, then sorts the remaining properties A–Z, including existing properties. |
+| Note properties: Insert missing (schema order) | Places the note type property first when enabled, then sorts the remaining properties by schema order, with extra properties alphabetically at the end. |
 | Note properties: Append missing | Adds missing properties after the existing properties, preserving existing property order. |
 | Note properties: Prepend missing | Adds missing properties before the existing properties, preserving existing property order. |
 
@@ -599,8 +609,8 @@ The note type property is always set to the selected note type. Adding missing p
 existing values intact, including empty values. Inherited properties and properties from
 remaining contextual classes count as part of the schema. "Even if not empty"
 deletes properties outside that schema even when they contain values. "Never: preserve all properties" retains existing
-properties except those explicitly selected for deletion, while updating the note type property. Schema or alphabetical sorting reorders
-all properties; unsorted insertion arranges only new properties in schema
+properties except those explicitly selected for deletion, while updating the note type property. Schema or alphabetical sorting places the note type property
+first when enabled and orders the remaining properties accordingly; unsorted insertion arranges only new properties in schema
 order at the selected end.
 
 Click **Review properties** to save every option, including the selected note type, in
@@ -747,6 +757,7 @@ Open **Settings → Typed Note Workflows** and select a subpage. Obsidian suppli
 | **Note type property** | Property that records the note type. Read from the selected integration; standalone defaults to `fileClass`. | *(auto)* |
 | **Title property** | Property used as the human-readable title of a note. Referenced as `{{ title }}` in path, filename, and creation templates. | `title` |
 | **Default property sort** | Sort order used by *Note properties: Sort* and the non-interactive clean commands. | Schema order |
+| **Place note type property first** | Places the configured note type property first in every schema or alphabetical sort, including new-note creation. | On |
 | **Date format** | Moment.js format string for date properties written into new notes. | `YYYY-MM-DDTHH:mm` |
 
 ### Navigation
@@ -893,7 +904,8 @@ Author: {{ author | default: "Unknown" }}
 ```
 
 A template can also contain YAML frontmatter. Its properties are merged into
-the generated frontmatter and sorted using the configured property order. Form
+the generated frontmatter and sorted using the configured property order, with
+the note type property first when enabled. Form
 properties take precedence, including empty strings, false booleans, empty
 lists, and the selected title and note type. Template-only properties are
 added. Template frontmatter does not alter the destination or become input to

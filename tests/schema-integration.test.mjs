@@ -19,7 +19,7 @@ for (const source of ["none", "fileclass", "metadata-menu"]) {
         await env.designate();
         assert.equal(env.errors.length, 0);
         assert.deepEqual(env.frontmatter, { own: "", inherited: "Keep parent", title: "Keep", fileClass: "project" });
-        assert.deepEqual(Object.keys(env.frontmatter), ["own", "inherited", "title", "fileClass"]);
+        assert.deepEqual(Object.keys(env.frontmatter), ["fileClass", "own", "inherited", "title"]);
     });
 
     test(`${source}: cleanup uses fresh properties and keeps inherited empty properties`, async () => {
@@ -71,7 +71,7 @@ test("FileClass's public API supplies resolved property order", async () => {
         } },
     });
     await env.plugin.commands.get("insert-missing-properties-schema").callback();
-    assert.deepEqual(Object.keys(env.frontmatter), ["two", "one", "fileClass"]);
+    assert.deepEqual(Object.keys(env.frontmatter), ["fileClass", "two", "one"]);
     assert.deepEqual(calls, ["project"]);
 });
 
@@ -190,6 +190,7 @@ test("bulk redesignation shares destination schema handling and never cleans aga
     env.classes.BulkDesignatePreviewModal.prototype.openAndGetValue = async () => ({ selectedFiles: [env.file] });
     await env.plugin.commands.get("bulk-assign-note-type").callback();
     assert.deepEqual(env.frontmatter, { inherited: "keep", destinationValue: "keep", fileClass: "project" });
+    assert.deepEqual(Object.keys(env.frontmatter), ["fileClass", "inherited", "destinationValue"]);
     assert.equal(env.writes.length, 1);
     assert.match(env.notices.at(-1), /Designated note type to 1 file/);
 });

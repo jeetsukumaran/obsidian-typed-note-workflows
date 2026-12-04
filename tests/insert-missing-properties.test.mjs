@@ -151,8 +151,8 @@ test("registers all four commands with the requested names", async () => {
 });
 
 const expectedOrders = [
-    ["author", "created", "extra", "fileClass", "flags", "rating", "reviewed", "status", "title", "zeta"],
-    ["status", "title", "rating", "author", "reviewed", "flags", "created", "extra", "fileClass", "zeta"],
+    ["fileClass", "author", "created", "extra", "flags", "rating", "reviewed", "status", "title", "zeta"],
+    ["fileClass", "status", "title", "rating", "author", "reviewed", "flags", "created", "extra", "zeta"],
     [...Object.keys(original), ...Object.keys(additions)],
     [...Object.keys(additions), ...Object.keys(original)],
 ];
@@ -198,8 +198,8 @@ for (const [index, [id, name]] of commands.entries()) {
             minimal: { fields: [{ name: "b", type: "Number" }, { name: "a", type: "Number" }] },
         } });
         await env.run(id);
-        const expected = index === 0 ? ["a", "b", "fileClass", "z"]
-            : index === 1 ? ["b", "a", "fileClass", "z"] : Object.keys(values);
+        const expected = index === 0 ? ["fileClass", "a", "b", "z"]
+            : index === 1 ? ["fileClass", "b", "a", "z"] : Object.keys(values);
         assert.deepEqual(Object.keys(env.frontmatter), expected);
         assert.deepEqual(env.frontmatter, values);
     });
@@ -220,7 +220,7 @@ test("resolves the current note type inside the update when the note cache is st
 test("does not insert presets when the note type definition is unavailable", async () => {
     const env = await fixture({ schemas: {} });
     await env.run(commands[1][0]);
-    assert.deepEqual(Object.keys(env.frontmatter), ["extra", "fileClass", "status", "title", "zeta"]);
+    assert.deepEqual(Object.keys(env.frontmatter), ["fileClass", "extra", "status", "title", "zeta"]);
     assert.deepEqual(env.frontmatter, original);
 });
 

@@ -34,6 +34,8 @@ export interface TypedNoteWorkflowsSettings {
     dateFormat: string;
     /** Default property sort mode for properties */
     defaultPropertySort: "schema" | "alphabetical";
+    /** Place the configured note type property first whenever all properties are sorted. */
+    noteTypePropertyFirst: boolean;
     /** Sort direction for typed note lists (files matching a note type) */
     typedNoteSortDirection: "asc" | "desc";
     /** Default directory template for new typed note catalogs.
@@ -213,6 +215,7 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
     ],
     dateFormat: "YYYY-MM-DDTHH:mm",
     defaultPropertySort: "schema",
+    noteTypePropertyFirst: true,
     typedNoteSortDirection: "desc",
     catalogDir: "",
     catalogFilename: "{{ note-type }}.base",

@@ -169,7 +169,8 @@ export class NotePropertiesService {
             const orderedMissing = sortEntries(missing, propertyOrder, "schema");
             entries = mode === "prepend" ? [...orderedMissing, ...existing] : [...existing, ...orderedMissing];
         } else {
-            entries = sortEntries([...existing, ...missing], propertyOrder, mode);
+            entries = sortEntries([...existing, ...missing], propertyOrder, mode,
+                this.settings.noteTypePropertyFirst ? this.noteTypeService.getNoteTypePropertyName() : undefined);
         }
         this.replaceProperties(fm, entries);
         return missing.length;

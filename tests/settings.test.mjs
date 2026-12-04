@@ -9,6 +9,26 @@ function retainedPropertySetting(env) {
     return () => env.renderSetting(definition);
 }
 
+test("note type ordering defaults on for existing settings and persists an explicit opt-out", async () => {
+    const env = await designationHost({ settings: { defaultPropertySort: "alphabetical" } });
+    assert.equal(env.plugin.settings.noteTypePropertyFirst, true);
+    const page = env.settingTabs[0].getSettingDefinitions().find(item => item.name === "Properties");
+    const definition = page.items.find(item => item.name === "Place note type property first");
+    const render = () => env.renderSetting(definition).controls[0];
+    assert.equal(render().value, true);
+    await render().change(false);
+    assert.equal(env.saved.noteTypePropertyFirst, false);
+    await env.reload();
+    assert.equal(env.plugin.settings.noteTypePropertyFirst, false);
+    await env.plugin.commands.get("sort-properties").callback();
+    assert.equal(Object.keys(env.frontmatter)[0], "blank");
+    await render().change(true);
+    await env.reload();
+    assert.equal(env.plugin.settings.noteTypePropertyFirst, true);
+    await env.plugin.commands.get("sort-properties").callback();
+    assert.equal(Object.keys(env.frontmatter)[0], "fileClass");
+});
+
 for (const schemaSource of ["auto", "fileclass"]) {
     test(`${schemaSource}: retained property settings display a provider alias loaded later`, async () => {
         const env = await designationHost({ source: "none", settings: {

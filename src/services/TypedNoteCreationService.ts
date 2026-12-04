@@ -85,7 +85,8 @@ export class TypedNoteCreationService {
         const { path, properties } = await this.prepare(true, allowExisting);
         const rendered = await renderNoteCreationTemplate(this.app, this.settings.creationTemplateMappings, this.noteTypeName,
             properties[this.settings.propertyNames.title] as string, path, properties, this.body);
-        const ordered = Object.fromEntries(sortEntries(Object.entries(rendered.properties), this.schema.propertyOrder, this.settings.defaultPropertySort));
+        const ordered = Object.fromEntries(sortEntries(Object.entries(rendered.properties), this.schema.propertyOrder, this.settings.defaultPropertySort,
+            this.settings.noteTypePropertyFirst ? this.noteTypes.getNoteTypePropertyName() : undefined));
         const content = `---\n${stringifyYaml(ordered).trimEnd()}\n---\n${rendered.body}`;
         return { path, content };
     }

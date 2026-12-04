@@ -34,7 +34,7 @@ test("default designation updates properties, filename, and folder in one action
     assert.equal(env.writes.length, 1);
     assert.equal(env.renames.length, 1);
     assert.deepEqual(Object.keys(env.frontmatter), [
-        "title", "zeta", "shared", "alpha", "falseValue", "fileClass", "nested", "oldValue", "zero",
+        "fileClass", "title", "zeta", "shared", "alpha", "falseValue", "nested", "oldValue", "zero",
     ]);
     assert.match(env.notices.at(-1), /Designated to "project": added 2, removed 2/);
     assert.ok((await env.app.vault.read(env.file)).endsWith(env.body));
@@ -73,10 +73,10 @@ for (const removeProperties of ["empty", "all", "never"]) {
                 const keys = Object.keys(env.frontmatter);
                 if (order === "append") assert.deepEqual(keys, [...existingKeys, ...addedKeys]);
                 if (order === "prepend") assert.deepEqual(keys, [...addedKeys, ...existingKeys]);
-                if (order === "alphabetical") assert.deepEqual(keys, [...existingKeys, ...addedKeys].sort());
+                if (order === "alphabetical") assert.deepEqual(keys, ["fileClass", ...[...existingKeys, ...addedKeys].filter(key => key !== "fileClass").sort()]);
                 if (order === "schema") {
                     const schemaKeys = addMissingProperties ? ["title", "zeta", "shared", "alpha"] : ["title", "shared"];
-                    assert.deepEqual(keys, [...schemaKeys, ...existingKeys.filter(key => !schemaKeys.includes(key)).sort()]);
+                    assert.deepEqual(keys, ["fileClass", ...schemaKeys, ...existingKeys.filter(key => key !== "fileClass" && !schemaKeys.includes(key)).sort()]);
                 }
                 assert.equal(env.file.path, "inbox/20240102T0304--old-name.md");
                 assert.equal(env.renames.length, 0);

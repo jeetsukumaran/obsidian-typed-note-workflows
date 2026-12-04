@@ -203,7 +203,7 @@ test("redesignation retains a new title in the requested property order after de
     prompt.click("OK");
     await prompt.completion;
     assert.deepEqual(env.frontmatter, { folderField: "", title: "foo-bar", fileClass: "project" });
-    assert.deepEqual(Object.keys(env.frontmatter), ["folderField", "title", "fileClass"]);
+    assert.deepEqual(Object.keys(env.frontmatter), ["fileClass", "folderField", "title"]);
 });
 
 for (const bulk of [false, true]) {

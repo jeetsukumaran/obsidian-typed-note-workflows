@@ -155,7 +155,7 @@ test("creation command renders and saves typed, inherited and nested properties 
     assert.deepEqual(fm.raw, { "quoted:key": [1, true, "text"] });
     assert.equal(fm.nested, undefined);
     assert.equal(fm.inherited, "");
-    assert.deepEqual(Object.keys(fm).slice(0, 4), ["inherited", "title", "summary", "labels"]);
+    assert.deepEqual(Object.keys(fm).slice(0, 5), ["fileClass", "inherited", "title", "summary", "labels"]);
     assert.match(env.created[0].path, /^content\/project\/\d{8}T\d{4}--A title continued.md$/);
     assert.ok(env.created[0].content.endsWith("---\nSelected **body**\n"));
     assert.deepEqual(env.opened, [env.created[0].path]);
@@ -303,7 +303,7 @@ for (const source of ["none", "metadata-menu"]) test(`creation works with ${sour
     control(modal, "alpha").change("one,two\nthree");
     assert.equal(control(modal, "kind"), undefined);
     await submit(modal); await completion;
-    assert.deepEqual(Object.keys(frontmatter(env)), ["alpha", "heading", "kind", "zeta"]);
+    assert.deepEqual(Object.keys(frontmatter(env)), ["kind", "alpha", "heading", "zeta"]);
     assert.deepEqual(frontmatter(env).alpha, ["one", "two", "three"]);
     assert.equal(frontmatter(env).kind, "project");
 });

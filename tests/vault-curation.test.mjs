@@ -100,7 +100,7 @@ test("add, strict purge, all-empty purge, sorting, and reshelving can run togeth
         "Sort properties": true, "Sort mode": "schema", "Reshelve files": true, "Rename files when reshelving": false,
     });
     assert.deepEqual(env.frontmatter, { title: "Keep title", zeta: false, fileClass: "project" });
-    assert.deepEqual(Object.keys(env.frontmatter), ["title", "zeta", "fileClass"]);
+    assert.deepEqual(Object.keys(env.frontmatter), ["fileClass", "title", "zeta"]);
     assert.equal(env.file.path, "content/project/keep.qmd");
     assert.equal(env.errors.length, 0);
     assert.match(env.notices.at(-1), /sorted 1.*reshelved 1/);
@@ -110,7 +110,8 @@ test("sort-only curation retains every value without adding or purging propertie
     const env = await designationHost({ frontmatter: original });
     await curate(env, { ...purgeOnly, ...addOnly, "Sort properties": true, "Sort mode": "alphabetical" });
     assert.deepEqual(env.frontmatter, original);
-    assert.deepEqual(Object.keys(env.frontmatter), Object.keys(original).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })));
+    assert.deepEqual(Object.keys(env.frontmatter), ["fileClass", ...Object.keys(original).filter(key => key !== "fileClass")
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))]);
 });
 
 test("purging protects an empty note-type property and tags that bind a schema", async () => {

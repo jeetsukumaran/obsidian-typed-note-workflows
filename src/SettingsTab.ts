@@ -161,7 +161,8 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 name: "Default property sort",
                 desc: "Sort order applied by 'Note properties: Sort' when no explicit order is requested. " +
                     "'Schema order' follows the property sequence defined in the note type definition; " +
-                    "'Alphabetical' sorts A–Z regardless of schema.",
+                    "'Alphabetical' sorts A–Z regardless of schema. " +
+                    "The note type property is placed first when the setting below is enabled.",
                 render: setting => {
                     setting
                         .addDropdown((dropdown) =>
@@ -174,6 +175,19 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                                     await this.plugin.saveSettings();
                                 })
                         );
+                },
+            },
+            {
+                name: "Place note type property first",
+                desc: "Place the configured note type property first in schema and alphabetical sorts, including new notes. " +
+                    "Append, prepend, and 'do not sort' retain their existing placement rules.",
+                render: setting => {
+                    setting.addToggle(toggle => toggle
+                        .setValue(this.plugin.settings.noteTypePropertyFirst)
+                        .onChange(async value => {
+                            this.plugin.settings.noteTypePropertyFirst = value;
+                            await this.plugin.saveSettings();
+                        }));
                 },
             },
             {

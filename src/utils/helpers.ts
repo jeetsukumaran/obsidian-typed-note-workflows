@@ -179,35 +179,39 @@ export type SortMode = "schema" | "alphabetical" | "none";
  * @param entries Array of [key, value] tuples
  * @param propertyOrder Schema property order (only used when mode is "schema")
  * @param mode Sort mode: "schema" for note type definition order, "alphabetical" for A-Z, "none" for no sorting
+ * @param firstProperty Existing property to place before the sorted remainder; ignored in "none" mode
  */
 export function sortEntries(
     entries: [string, unknown][],
     propertyOrder: string[] | null,
-    mode: SortMode
+    mode: SortMode,
+    firstProperty?: string
 ): [string, unknown][] {
     if (mode === "none") {
         return entries;
     }
 
+    const first = entries.filter(([key]) => key === firstProperty);
+    const remaining = entries.filter(([key]) => key !== firstProperty);
     if (mode === "alphabetical" || !propertyOrder || propertyOrder.length === 0) {
-        return [...entries].sort(([a], [b]) =>
+        return [...first, ...remaining.sort(([a], [b]) =>
             a.localeCompare(b, undefined, { sensitivity: "base" })
-        );
+        )];
     }
 
     // Schema mode with valid property order
     const priorityMap = new Map<string, number>();
     propertyOrder.forEach((name, index) => priorityMap.set(name, index));
 
-    const inSchema = entries.filter(([key]) => priorityMap.has(key));
-    const notInSchema = entries.filter(([key]) => !priorityMap.has(key));
+    const inSchema = remaining.filter(([key]) => priorityMap.has(key));
+    const notInSchema = remaining.filter(([key]) => !priorityMap.has(key));
 
     inSchema.sort((a, b) => priorityMap.get(a[0])! - priorityMap.get(b[0])!);
     notInSchema.sort(([a], [b]) =>
         a.localeCompare(b, undefined, { sensitivity: "base" })
     );
 
-    return [...inSchema, ...notInSchema];
+    return [...first, ...inSchema, ...notInSchema];
 }
 
 /**
