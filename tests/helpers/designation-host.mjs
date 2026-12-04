@@ -229,7 +229,10 @@ export async function designationHost({
         name => name === "obsidian" ? {
             Plugin, Modal, Setting, TFile, TFolder,
             SuggestModal: class { setPlaceholder() {} setInstructions() {} },
-            PluginSettingTab: class { constructor() { this.containerEl = new Element(); } },
+            PluginSettingTab: class {
+                constructor() { this.containerEl = new Element(); }
+                update() { this.settingItems = this.getSettingDefinitions(); }
+            },
             Notice: class { constructor(message) { notices.push(message); } },
             parseYaml, normalizePath: value => value.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, ""),
             stringifyYaml: value => JSON.stringify(value, null, 2),
@@ -252,6 +255,11 @@ export async function designationHost({
         get frontmatter() { return current; },
         get saved() { return saved; },
         changeFrontmatter(value) { current = clone(value); },
+        renderSetting(definition) {
+            const setting = new Setting(new Element()).setName(definition.name).setDesc(definition.desc);
+            definition.render(setting);
+            return setting;
+        },
         async reload() { plugin = new module.exports.default(); await plugin.onload(); },
         open() {
             const command = plugin.commands.get("assign-note-type");

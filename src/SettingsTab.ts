@@ -112,19 +112,21 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
     }
 
     private propertySettings(): SettingDefinitionItem[] {
-        const resolvedNoteTypeProperty = this.plugin.noteTypeService.getNoteTypePropertyName();
-        const noteTypePropertyDesc = this.plugin.settings.propertyNames.noteType
-            ? "Property that identifies the note type. " +
-              "Used by navigation, reshelving, and opening notes by note type."
-            : "Property that identifies the note type. " +
-              `Resolved as "${resolvedNoteTypeProperty}" using the selected schema source. ` +
-              "Set manually to override.";
         return [
             {
                 name: "Note type property",
-                desc: noteTypePropertyDesc,
+                desc: "Property that identifies the note type. Leave empty to use the selected schema source.",
                 render: setting => {
+                    // Definitions may be retained before the schema provider finishes loading.
+                    const resolvedNoteTypeProperty = this.plugin.noteTypeService.getNoteTypePropertyName();
+                    const noteTypePropertyDesc = this.plugin.settings.propertyNames.noteType
+                        ? "Property that identifies the note type. " +
+                          "Used by navigation, reshelving, and opening notes by note type."
+                        : "Property that identifies the note type. " +
+                          `Resolved as "${resolvedNoteTypeProperty}" using the selected schema source. ` +
+                          "Set manually to override.";
                     setting
+                        .setDesc(noteTypePropertyDesc)
                         .addText((text) =>
                             text
                                 .setPlaceholder(resolvedNoteTypeProperty)
