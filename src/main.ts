@@ -1,6 +1,8 @@
 import { Plugin, Menu, MenuItem, TAbstractFile, TFile, TFolder, Notice } from "obsidian";
 import { TypedNoteWorkflowsSettings, DEFAULT_SETTINGS } from "./types";
 import { NoteTypeService } from "./services/NoteTypeService";
+import { createTypedNoteDraft } from "./services/TypedNoteCreationService";
+import type { TypedNoteWorkflowsAPI } from "./api";
 import type { CreateTypedNoteOptions } from "./commands/CreateTypedNoteCommand";
 import { openFile } from "./utils/helpers";
 import { NotePropertiesService } from "./services/NotePropertiesService";
@@ -53,11 +55,19 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
     noteTypeService!: NoteTypeService;
     private notePropertiesService!: NotePropertiesService;
 
+    api?: TypedNoteWorkflowsAPI;
+
     async onload(): Promise<void> {
         await this.loadSettings();
 
         // Initialize services
         this.noteTypeService = new NoteTypeService(this.app, this.settings);
+        this.api = {
+            version: 1,
+            getNoteTypes: () => this.noteTypeService.getAvailableNoteTypeNames(false) ?? [],
+            getNoteTypePropertyName: () => this.noteTypeService.getNoteTypePropertyName(),
+            prepareNote: async request => (await createTypedNoteDraft(this.app, this.settings, this.noteTypeService, request)).plan(),
+        };
         this.notePropertiesService = new NotePropertiesService(
             this.app,
             this.settings,
@@ -72,6 +82,7 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
     }
 
     onunload(): void {
+        this.api = undefined;
         // cleanup handled by Obsidian's plugin lifecycle
     }
 

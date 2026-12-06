@@ -28,7 +28,7 @@ test("the palette and folder menu call the same top-level creation operation", a
     const folder = env.app.vault.getAbstractFileByPath("inbox");
     await openFileMenu(env, folder).actions.find(item => item.title === "Note file: Create typed note").callback();
     assert.deepEqual(calls, [{ directory: undefined }, { directory: "inbox" }]);
-    assert.equal("api" in env.plugin, false);
+    assert.equal(env.plugin.api.version, 1);
     assert.deepEqual(env.created, []);
 });
 

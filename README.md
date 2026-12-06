@@ -12,7 +12,27 @@ Typed Note Workflows uses fileClass schemas to create and curate typed notes, in
 
 An optional `confirmDestination(proposedPath)` callback returns the selected vault-relative `.md` path, or `null` to cancel before creating folders or files. The same save operation invokes this callback for interactive and supplied-input creation. The selected destination is validated and property links are rendered relative to it. Occupied destinations are never overwritten.
 
-The caller owns its application-specific decisions and follow-up edits. Typed Note Workflows supplies the created file; it does not search for notes by title or manage annotations and backlinks. This operation follows the native workflow as it evolves; there is no separate versioned integration API.
+The caller manages its application-specific links and follow-up edits. Typed Note Workflows determines typed-note naming and creation. It does not search for notes by title or manage annotations and backlinks.
+
+### Integration API
+
+`plugin.api.version === 1` identifies the public integration contract, declared in `src/api.ts`. Consumers use `getNoteTypes()`, `getNoteTypePropertyName()`, and `prepareNote({ noteType, title })`; they do not read internal services or duplicate naming rules.
+
+```typescript
+const api = plugin.api;
+if (api?.version !== 1) throw new Error("Unsupported Typed Note Workflows integration");
+const prepared = await api.prepareNote({
+    noteType: "Classifier--Subject",
+    title: "Information theory",
+});
+const existing = app.vault.getFileByPath(prepared.path);
+// A link-only operation uses prepared.path and never calls create().
+const file = existing ?? await prepared.create();
+```
+
+Preparation uses the native schema defaults and naming rules and accepts an existing Markdown destination. It creates no files or folders, opens no dialogs, and does not render the creation body template. Invalid types, titles, or paths fail explicitly. Consumers may reuse an existing file at the prepared path without modifying its type or body.
+
+`prepared.create()` uses the same `TypedNoteCreationService` as native commands, including property validation and creation templates. It retains the preparation's date, defaults, and destination, rechecks the schema, and rejects existing files or concurrent collisions. It never overwrites. Consumers should retain a preparation within an operation when several links refer to the same type and title. Incompatible API changes require a new version.
 
 ---
 

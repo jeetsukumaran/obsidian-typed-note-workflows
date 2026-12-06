@@ -5,6 +5,29 @@ import { computeFilePath, ensureFolderExists, FilePathInfo, validateNewVaultFile
 import { TypedNoteProperty, TypedNotePropertyService } from "./TypedNotePropertyService";
 import { NoteTypeService } from "./NoteTypeService";
 import { renderNoteCreationTemplate } from "./NoteCreationTemplateService";
+import type { PreparedTypedNote } from "../api";
+
+export interface TypedNoteDraftOptions {
+    noteType: string;
+    title?: string;
+    directory?: string;
+    body?: string;
+    confirmDestination?: (proposedPath: string) => Promise<string | null>;
+}
+
+/** Initialize the same schema-backed draft for native commands and integrations. */
+export async function createTypedNoteDraft(app: App, settings: TypedNoteWorkflowsSettings, noteTypes: NoteTypeService,
+    options: TypedNoteDraftOptions): Promise<TypedNoteCreationService> {
+    const schema = await noteTypes.getNoteTypePropertyInfo(options.noteType);
+    if (!schema) throw new Error(`Schema unavailable: ${options.noteType}`);
+    const draft = new TypedNoteCreationService(app, settings, noteTypes, options.noteType, schema, options.body ?? "", options.confirmDestination);
+    draft.folderOverride = options.directory;
+    await draft.initialize();
+    if (options.title !== undefined) {
+        draft.properties.find(property => property.definition.name === settings.propertyNames.title)!.text = options.title;
+    }
+    return draft;
+}
 
 /** One creation draft owns property values, destination preview, and the final write. */
 export class TypedNoteCreationService {
@@ -75,6 +98,22 @@ export class TypedNoteCreationService {
     }
 
     async preview(): Promise<FilePathInfo> { return (await this.prepare(false)).path; }
+
+    /** Resolve existing or missing destinations without rendering bodies or writing files. */
+    async plan(): Promise<PreparedTypedNote> {
+        const { path } = await this.prepare(true, true);
+        // Keep the original clock and property defaults, and pin the destination for creation.
+        this.folderOverride = path.folder;
+        this.filenameOverride = `${path.basename}.md`;
+        return Object.freeze({
+            path: path.fullPath,
+            create: async (): Promise<TFile> => {
+                const file = await this.save();
+                if (!file) throw new Error("Typed note creation was cancelled.");
+                return file;
+            },
+        });
+    }
 
     /** Render without writes so destination confirmation can run before creation. */
     private async render(allowExisting = false): Promise<{ path: FilePathInfo; content: string }> {

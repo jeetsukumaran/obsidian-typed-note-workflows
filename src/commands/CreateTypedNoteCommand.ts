@@ -1,7 +1,7 @@
 import { App, TFile } from "obsidian";
 import { TypedNoteWorkflowsSettings } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { TypedNoteCreationService } from "../services/TypedNoteCreationService";
+import { createTypedNoteDraft } from "../services/TypedNoteCreationService";
 import { StringSuggesterModal } from "../modals/SuggesterModal";
 import { TypedNotePropertiesModal } from "../modals/TypedNotePropertiesModal";
 import { getSelection } from "../utils/helpers";
@@ -29,13 +29,6 @@ export async function createNewTypedNote(app: App, settings: TypedNoteWorkflowsS
         noteType = await new StringSuggesterModal(app, names, "Create typed note — choose note type").openAndGetValue() ?? undefined;
         if (!noteType) return null;
     }
-    const schema = await noteTypes.getNoteTypePropertyInfo(noteType);
-    if (!schema) throw new Error(`Schema unavailable: ${noteType}`);
-    const draft = new TypedNoteCreationService(app, settings, noteTypes, noteType, schema, body, options.confirmDestination);
-    draft.folderOverride = options.directory;
-    await draft.initialize();
-    if (options.title !== undefined) {
-        draft.properties.find(property => property.definition.name === settings.propertyNames.title)!.text = options.title;
-    }
+    const draft = await createTypedNoteDraft(app, settings, noteTypes, { ...options, noteType, body });
     return interactive ? new TypedNotePropertiesModal(app, draft).openAndSave() : draft.save();
 }
