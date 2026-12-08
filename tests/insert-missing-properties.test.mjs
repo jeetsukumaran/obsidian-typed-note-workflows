@@ -184,12 +184,13 @@ for (const [index, [id, name]] of commands.entries()) {
         if (index >= 2) assert.deepEqual(Object.keys(env.frontmatter), Object.keys(values));
     });
 
-    test(`${name}: ignores presets on notes without a class`, async () => {
+    test(`${name}: skips and reports notes without a class`, async () => {
         const env = await fixture({ frontmatter: {}, presetFields: [
             { name: "zebra", type: "Input" }, { name: "alpha", type: "Checkbox" },
         ] });
         await env.run(id);
         assert.deepEqual(env.frontmatter, {});
+        assert.match(env.notices.at(-1), /Skipped.*no note type/);
     });
 
     test(`${name}: sorts even without additions, while append/prepend keep order`, async () => {
@@ -204,10 +205,10 @@ for (const [index, [id, name]] of commands.entries()) {
         assert.deepEqual(env.frontmatter, values);
     });
 
-    test(`${name}: falls back to alphabetical order when no schema is available`, async () => {
-        const env = await fixture({ frontmatter: { zebra: 1, alpha: 2 }, metadataMenu: false });
+    test(`${name}: falls back to alphabetical order when the declared type has no schema`, async () => {
+        const env = await fixture({ frontmatter: { fileClass: "missing", zebra: 1, alpha: 2 }, metadataMenu: false });
         await env.run(id);
-        assert.deepEqual(Object.keys(env.frontmatter), index < 2 ? ["alpha", "zebra"] : ["zebra", "alpha"]);
+        assert.deepEqual(Object.keys(env.frontmatter), index < 2 ? ["fileClass", "alpha", "zebra"] : ["fileClass", "zebra", "alpha"]);
     });
 }
 

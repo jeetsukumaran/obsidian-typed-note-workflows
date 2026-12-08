@@ -45,6 +45,7 @@ export class NotePropertiesService {
         mode: MissingPropertiesMode
     ): Promise<number> {
         const original = await this.readProperties(file);
+        this.noteTypeService.requireNoteType(file, original);
         const schemaSignature = this.noteTypeService.schemaSignature(file);
         const resolution = await this.noteTypeService.resolveNoteSchema(file, original);
         const properties = { ...original };
@@ -221,6 +222,7 @@ export class NotePropertiesService {
         prepared: PreparedPropertiesEdit; analysis: CleanupAnalysis; stats: CleanupStats; resolution: SchemaResolution;
     }> {
         const original = await this.readProperties(file);
+        this.noteTypeService.requireNoteType(file, original);
         const schemaSignature = this.noteTypeService.schemaSignature(file);
         const resolution = await this.noteTypeService.resolveNoteSchema(file, original);
         const { noteTypeInfo, schemaComplete, protectedProperties } = resolution;

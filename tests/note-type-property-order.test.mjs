@@ -68,10 +68,10 @@ for (const mode of ["schema", "alphabetical"]) {
     }
 
     for (const value of ["", null]) {
-        test(`${mode}: an empty type value still sorts first`, async () => {
+        test(`${mode}: an empty type value still sorts first when a contextual type applies`, async () => {
             const properties = { zeta: "Z", kind: value, alpha: "A" };
             const env = await designationHost({ source: "fileclass", frontmatter: properties,
-                providerSettings: { fileClassAlias: "kind" }, schemas: {} });
+                providerSettings: { fileClassAlias: "kind", globalFileClass: "project" }, schemas: { project: { fields: [] } } });
             await env.plugin.notePropertiesService.sortProperties(env.file, mode);
             assert.deepEqual(Object.keys(env.frontmatter), ["kind", "alpha", "zeta"]);
             assert.deepEqual(env.frontmatter, properties);

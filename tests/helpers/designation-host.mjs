@@ -64,7 +64,7 @@ export async function designationHost({
     basesAdapter = { isBasesAvailable: () => false },
     generateLink = (target, sourcePath, _subpath, alias) => `[[${target.path.replace(/\.md$/, "")}${alias ? `|${alias}` : ""}]]`,
 } = {}) {
-    const notices = [], errors = [], writes = [], renames = [], folders = [], saves = [], modals = [], created = [], opened = [], settingTabs = [];
+    const notices = [], errors = [], logs = [], writes = [], renames = [], folders = [], saves = [], modals = [], created = [], opened = [], settingTabs = [];
     let saved = { noteTypesPath: "types", noteTypeDesignation: { targetNoteType: "project", ...options }, ...settings };
     let current = clone(frontmatter);
     const body = "# Body\n\nKeep this text and [[link]].\n";
@@ -239,7 +239,7 @@ export async function designationHost({
             moment: () => ({ format: format => `formatted:${format}` }),
             ...runtime,
         } : name === "obsidian-bases-adapter" ? basesAdapter : require(name),
-        module, module.exports, { ...console, error: (...args) => errors.push(args) },
+        module, module.exports, { ...console, error: (...args) => errors.push(args), warn: (...args) => logs.push(args) },
         { setTimeout: callback => callback() },
     );
     let plugin = new module.exports.default();
@@ -250,7 +250,7 @@ export async function designationHost({
         return !interactiveDesignation && this.options.submitLabel === "Designate note type" ? this.draft.save() : openEditor.call(this);
     };
     return {
-        file, app, notices, errors, writes, renames, folders, saves, modals, body, created, opened, settingTabs, classes: module.exports,
+        file, app, notices, errors, logs, writes, renames, folders, saves, modals, body, created, opened, settingTabs, classes: module.exports,
         get plugin() { return plugin; },
         get frontmatter() { return current; },
         get saved() { return saved; },

@@ -1,6 +1,6 @@
 import { App, Notice, TFile, TFolder } from "obsidian";
 import { TypedNoteWorkflowsSettings, CleanupOptions } from "../types";
-import { NoteTypeService } from "../services/NoteTypeService";
+import { MissingNoteTypeError, NoteTypeService } from "../services/NoteTypeService";
 import { NotePropertiesService } from "../services/NotePropertiesService";
 import { TypedNoteUpdateService } from "../services/TypedNoteUpdateService";
 import { VaultCurationModal, VaultCurationOptions } from "../modals/VaultCurationModal";
@@ -40,7 +40,7 @@ export async function curateVault(
 
     new Notice(`Starting curation on ${files.length} file(s)…`);
 
-    const totals = { added: 0, purged: 0, sorted: 0, reshelved: 0, errors: 0 };
+    const totals = { added: 0, purged: 0, sorted: 0, reshelved: 0, skipped: 0, errors: 0 };
     const typedNoteUpdates = new TypedNoteUpdateService(app, settings, noteTypeService, notePropertiesService);
     const editProperties = opts.addMissingProperties || opts.removeProperties !== "never" || opts.purgeEmptyProperties || opts.runSort;
     const cleanupOptions: CleanupOptions = {
@@ -64,6 +64,11 @@ export async function curateVault(
                 if (result?.moved) totals.reshelved++;
             }
         } catch (err) {
+            if (err instanceof MissingNoteTypeError) {
+                totals.skipped++;
+                console.warn(`[curate-vault] ${err.message}`);
+                continue;
+            }
             console.error(`[curate-vault] Error on ${file.path}:`, err);
             totals.errors++;
         }
@@ -121,7 +126,7 @@ function collectFromFolder(
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function buildSummaryMessage(
-    totals: { added: number; purged: number; sorted: number; reshelved: number; errors: number },
+    totals: { added: number; purged: number; sorted: number; reshelved: number; skipped: number; errors: number },
     total: number
 ): string {
     const parts: string[] = [`Processed ${total} file(s)`];
@@ -129,6 +134,7 @@ function buildSummaryMessage(
     if (totals.purged) parts.push(`purged ${totals.purged} properties`);
     if (totals.sorted) parts.push(`sorted ${totals.sorted}`);
     if (totals.reshelved) parts.push(`reshelved ${totals.reshelved}`);
+    if (totals.skipped) parts.push(`skipped ${totals.skipped} (no note type) — see console for files`);
     if (totals.errors) parts.push(`${totals.errors} error(s) — see console`);
     return parts.join(" · ");
 }

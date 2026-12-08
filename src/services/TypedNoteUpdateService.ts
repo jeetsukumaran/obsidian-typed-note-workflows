@@ -38,14 +38,17 @@ export class TypedNoteUpdateService {
     }
 
     private updateLocation(file: TFile, location: LocationOptions): Promise<TypedNoteUpdateResult | null> {
-        return this.update(file, location, async (_destination, original, suppliedTitle) => ({
-            sourcePath: file.path,
-            original,
-            properties: suppliedTitle === undefined ? original : { ...original, [this.settings.propertyNames.title]: suppliedTitle },
-            added: suppliedTitle !== undefined && !Object.prototype.hasOwnProperty.call(original, this.settings.propertyNames.title) ? 1 : 0,
-            removed: 0,
-            schemaSignature: this.noteTypes.schemaSignature(file),
-        }));
+        return this.update(file, location, async (_destination, original, suppliedTitle) => {
+            this.noteTypes.requireNoteType(file, original);
+            return {
+                sourcePath: file.path,
+                original,
+                properties: suppliedTitle === undefined ? original : { ...original, [this.settings.propertyNames.title]: suppliedTitle },
+                added: suppliedTitle !== undefined && !Object.prototype.hasOwnProperty.call(original, this.settings.propertyNames.title) ? 1 : 0,
+                removed: 0,
+                schemaSignature: this.noteTypes.schemaSignature(file),
+            };
+        });
     }
 
     /** Reconcile the destination schema and relocate using the same operation as reshelving. */

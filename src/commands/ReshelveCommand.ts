@@ -1,6 +1,6 @@
 import { App, Notice, TFile } from "obsidian";
 import { TypedNoteWorkflowsSettings } from "../types";
-import { NoteTypeService } from "../services/NoteTypeService";
+import { MissingNoteTypeError, NoteTypeService } from "../services/NoteTypeService";
 import { NotePropertiesService } from "../services/NotePropertiesService";
 import { TypedNoteUpdateService } from "../services/TypedNoteUpdateService";
 import { getFileWithProperties } from "../utils/helpers";
@@ -27,6 +27,7 @@ export async function reshelveTypedNote(
         if (!updated) return;
         new Notice(updated.moved ? "Moved to new location" : "Already in correct location");
     } catch (error) {
+        if (error instanceof MissingNoteTypeError) { new Notice(error.message); return; }
         console.error("[reshelve-typed-note]", error);
         new Notice(`Could not reshelve: ${error instanceof Error ? error.message : String(error)}`);
     }

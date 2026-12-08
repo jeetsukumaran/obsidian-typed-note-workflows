@@ -1,6 +1,6 @@
 import { App, Notice, TFile } from "obsidian";
 import { TypedNoteWorkflowsSettings } from "../types";
-import { NoteTypeService } from "../services/NoteTypeService";
+import { MissingNoteTypeError, NoteTypeService } from "../services/NoteTypeService";
 import { NotePropertiesService } from "../services/NotePropertiesService";
 import { TypedNoteUpdateService } from "../services/TypedNoteUpdateService";
 import { BulkRenameFilesModal } from "../modals/BulkRenameFilesModal";
@@ -20,6 +20,7 @@ export async function renameTypedNoteFile(
         if (!result) return;
         new Notice(result.moved ? "Updated name" : "Filename already matches current rules");
     } catch (error) {
+        if (error instanceof MissingNoteTypeError) { new Notice(error.message); return; }
         console.error("[rename-typed-note-file]", error);
         new Notice(`Could not update name: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -49,7 +50,7 @@ export async function bulkRenameTypedNoteFiles(
     }
     new Notice(`Updating names for ${files.length} file(s)…`);
     const updates = new TypedNoteUpdateService(app, settings, noteTypes, properties);
-    const totals = { renamed: 0, unchanged: 0, skipped: 0, errors: 0 };
+    const totals = { renamed: 0, unchanged: 0, skipped: 0, untyped: 0, errors: 0 };
     for (const file of files) {
         try {
             const result = await updates.rename(file);
@@ -57,6 +58,11 @@ export async function bulkRenameTypedNoteFiles(
             else if (result.moved) totals.renamed++;
             else totals.unchanged++;
         } catch (error) {
+            if (error instanceof MissingNoteTypeError) {
+                totals.untyped++;
+                console.warn(`[bulk-rename-typed-note-files] ${error.message}`);
+                continue;
+            }
             console.error(`[bulk-rename-typed-note-files] Error on ${file.path}:`, error);
             totals.errors++;
         }
@@ -64,6 +70,7 @@ export async function bulkRenameTypedNoteFiles(
     const parts = [`Updated ${totals.renamed} name(s)`];
     if (totals.unchanged) parts.push(`unchanged ${totals.unchanged}`);
     if (totals.skipped) parts.push(`skipped ${totals.skipped}`);
+    if (totals.untyped) parts.push(`skipped ${totals.untyped} (no note type) — see console for files`);
     if (totals.errors) parts.push(`${totals.errors} error(s) — see console`);
     new Notice(parts.join(" · "));
 }

@@ -1,6 +1,6 @@
 import { Plugin, Menu, MenuItem, TAbstractFile, TFile, TFolder, Notice } from "obsidian";
 import { TypedNoteWorkflowsSettings, DEFAULT_SETTINGS } from "./types";
-import { NoteTypeService } from "./services/NoteTypeService";
+import { MissingNoteTypeError, NoteTypeService } from "./services/NoteTypeService";
 import { createTypedNoteDraft } from "./services/TypedNoteCreationService";
 import type { TypedNoteWorkflowsAPI } from "./api";
 import type { CreateTypedNoteOptions } from "./commands/CreateTypedNoteCommand";
@@ -96,10 +96,18 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         // The palette and file menu share definitions; only the target differs.
         const noteCommands = new Map<string, NoteCommand[]>([["file", []], ["properties", []]]);
         const addNoteCommand = (scope: "file" | "properties", command: NoteCommand): void => {
+            const reportedCommand: NoteCommand = { ...command, callback: async file => {
+                try {
+                    await command.callback(file);
+                } catch (error) {
+                    if (error instanceof MissingNoteTypeError) { new Notice(error.message); return; }
+                    throw error;
+                }
+            } };
             const commands = noteCommands.get(scope) ?? [];
-            commands.push(command);
+            commands.push(reportedCommand);
             noteCommands.set(scope, commands);
-            this.addCommand({ ...command, callback: () => command.callback() });
+            this.addCommand({ ...reportedCommand, callback: () => reportedCommand.callback() });
         };
 
         // Creation belongs to the palette and folder menus, not existing notes.

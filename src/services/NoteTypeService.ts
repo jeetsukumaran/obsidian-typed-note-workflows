@@ -13,6 +13,14 @@ export interface SchemaPlugin {
 }
 interface Bookmark { type: string; title?: string; path?: string; items?: Bookmark[] }
 
+/** Expected skip when an operation requires an existing note type. */
+export class MissingNoteTypeError extends Error {
+    constructor(path: string) {
+        super(`Skipped ${path}: no note type detected`);
+        this.name = "MissingNoteTypeError";
+    }
+}
+
 /** Owns provider selection and complete root schemas for every property operation. */
 export class NoteTypeService {
     constructor(private app: App, private settings: TypedNoteWorkflowsSettings) {}
@@ -168,6 +176,13 @@ export class NoteTypeService {
         const names = this.getNoteTypeNames(file, fm);
         const global = this.providerSettings().globalFileClass;
         return explicit[0] ?? names.find(name => name !== global) ?? names[0];
+    }
+
+    /** Require an explicit or contextual type before editing an existing note. */
+    requireNoteType(file: TFile, fm: Record<string, unknown>): string {
+        const noteType = this.getPrimaryNoteType(file, fm);
+        if (!noteType) throw new MissingNoteTypeError(file.path);
+        return noteType;
     }
 
     getTypedNotesOfType(noteTypeName: string): TFile[] {

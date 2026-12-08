@@ -254,6 +254,14 @@ in a labeled section.
 
 ### Note file: Reshelve
 
+Existing-note reshelving, name updates, and property operations skip files when
+no note type can be resolved from their current properties or contextual bindings.
+Skipped files retain their content, properties, filename, and folder; they do not
+prompt for a title. Individual commands report the skipped path and reason.
+Bulk curation and name updates include a skipped count and reason in their summary
+and list the skipped paths in the developer console. Explicitly designating a
+note type can still give an untyped file its first type.
+
 Moves the active note to the folder determined by its current note type and path
 rules. The dialog's **Rename file** option is enabled by default and also applies
 the current filename rules. Turn it off to preserve the exact current filename.
