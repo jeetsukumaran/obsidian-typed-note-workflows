@@ -20,6 +20,53 @@ const split = content => {
     const end = content.indexOf("\n---\n", 4);
     return { properties: yaml.load(content.slice(4, end)), body: content.slice(end + 5) };
 };
+
+for (const [source, property, propertyNames] of [
+    ["none", "fileClass", undefined],
+    ["fileclass", "_content_type", undefined],
+    ["metadata-menu", "kind", undefined],
+    ["fileclass", "manual_type", { noteType: "manual_type", title: "title" }],
+]) {
+    for (const templateSource of ["inline", "file"]) {
+        test(`${source}/${property}: NOTETYPE works in paths, filenames and ${templateSource} bodies`, async () => {
+            const text = `{{ NOTETYPE }} / {{ ${property} }} / {{ properties.NOTETYPE }}`;
+            const template = templateSource === "file" ? fileTemplate("Templates/Type.md") : inline(text);
+            const env = await host([[".*", template]], {
+                source, providerSettings: { fileClassAlias: property },
+                schemas: { project: { fields: [{ name: "NOTETYPE", type: "Input" }] } },
+                extraFiles: { "Templates/Type.md": text },
+                settings: {
+                    ...(propertyNames ? { propertyNames } : {}),
+                    pathMappings: [[".*", `Notes/{{ NOTETYPE | upcase }}/{{ ${property} }}`]],
+                    filenameMappings: [[".*", `{{ NOTETYPE }}--{{ ${property} }}--{{ title }}`]],
+                },
+            });
+            await create(env);
+            assert.equal(env.created[0].path, "Notes/PROJECT/project/project--project--Theory.md");
+            const note = split(env.created[0].content);
+            assert.equal(note.body, "project / project / ");
+            assert.equal(note.properties[property], "project");
+            assert.equal(note.properties.NOTETYPE, "");
+        });
+    }
+}
+
+test("NOTETYPE uses the current provider alias during reshelving and filename updates", async () => {
+    const env = await host([], {
+        source: "fileclass", providerSettings: { fileClassAlias: "old_type" },
+        frontmatter: { old_type: "stale", _content_type: "project", title: "Existing" },
+        settings: {
+            pathMappings: [[".*", "Notes/{{ NOTETYPE }}"]],
+            filenameMappings: [[".*", "{{ NOTETYPE }}--{{ _content_type }}--{{ title }}"]],
+        },
+    });
+    env.app.plugins.plugins.fileclass.settings.fileClassAlias = "_content_type";
+    await env.reshelve();
+    assert.equal(env.file.path, "Notes/project/project--project--Existing.md");
+    env.changeFrontmatter({ _content_type: "project", title: "Updated" });
+    await env.plugin.commands.get("rename-typed-note-file").callback();
+    assert.equal(env.file.path, "Notes/project/project--project--Updated.md");
+});
 async function until(check) {
     for (let attempt = 0; attempt < 1000; attempt++) {
         if (check()) return;
@@ -30,8 +77,8 @@ async function until(check) {
 
 test("inline templates use final file variables, custom property names, native values and Liquid syntax", async () => {
     const template = [
-        "# {{ title }}", "{{ note-type }} / {{ filename }} / {{ basename }} / {{ folder }} / {{ path }}",
-        '{{ properties["heading"] }} / {{ properties["path"] }} / {{ properties["note-type"] }}',
+        "# {{ title }}", "{{ NOTETYPE }} / {{ filename }} / {{ basename }} / {{ folder }} / {{ path }}",
+        '{{ properties["heading"] }} / {{ properties["path"] }} / {{ properties["NOTETYPE"] }}',
         '{% if ready %}Ready{% else %}Draft{% endif %}: {{ count }}',
         '{% for item in labels %}{{ item | upcase }} {% endfor %}',
         '{{ details.nested }} / {{ missing | default: "fallback" }} / $1 / {{ date }}',
@@ -39,7 +86,7 @@ test("inline templates use final file variables, custom property names, native v
     const env = await host([["^(project)$", inline(template)]], {
         settings: { propertyNames: { noteType: "kind", title: "heading" } },
         schemas: { project: { fields: [
-            { name: "path", type: "Input" }, { name: "note-type", type: "Input" },
+            { name: "path", type: "Input" }, { name: "NOTETYPE", type: "Input" },
             { name: "ready", type: "Boolean" }, { name: "count", type: "Number" },
             { name: "labels", type: "MultiInput" }, { name: "details", type: "JSON" },
         ] } },
@@ -48,7 +95,7 @@ test("inline templates use final file variables, custom property names, native v
     await until(() => env.modals.length);
     const modal = env.modals.at(-1);
     control(modal, "path").change("Original path");
-    control(modal, "note-type").change("Original type property");
+    control(modal, "NOTETYPE").change("Original type property");
     control(modal, "count").change("0");
     control(modal, "labels").change("one,two");
     control(modal, "details").change('{"nested":"Nested value"}');

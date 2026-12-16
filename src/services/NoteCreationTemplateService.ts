@@ -34,14 +34,13 @@ export async function renderNoteCreationTemplate(
             const rendered = await expandTemplate(text.replace(/\$(\d+)/g, (_, n: string) => match[Number(n)] ?? ""), {
                 ...properties,
                 properties,
-                "note-type": noteType,
                 title,
                 filename: `${path.basename}.md`,
                 basename: path.basename,
                 path: path.fullPath,
                 folder: path.folder,
                 date: path.datePrefix,
-            });
+            }, noteType);
             const parsed = parseNoteContent(rendered);
             const separator = !parsed.body || !selection || parsed.body.endsWith("\n\n") ? ""
                 : parsed.body.endsWith("\n") ? "\n" : "\n\n";

@@ -27,9 +27,7 @@ export { curateVault } from "./VaultCurationCommand";
 
 export { cleanWorkspace } from "./WorkspaceCommand";
 
-export { createTypedNoteCatalog } from "./CreateCatalogCommand";
-
-export { createSelectorBase } from "./CreateSelectorBaseCommand";
+export { createTypedNoteBase } from "./CreateBaseCommand";
 
 export { cloneNoteType } from "./CloneNoteTypeCommand";
 export { createNoteType } from "./CreateNoteTypeCommand";

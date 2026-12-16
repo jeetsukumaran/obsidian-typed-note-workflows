@@ -38,18 +38,18 @@ export interface TypedNoteWorkflowsSettings {
     noteTypePropertyFirst: boolean;
     /** Sort direction for typed note lists (files matching a note type) */
     typedNoteSortDirection: "asc" | "desc";
-    /** Default directory template for new typed note catalogs.
-     *  Use {{ note-type }} in LiquidJS syntax as a placeholder for the note type name. */
-    catalogDir: string;
-    /** Default filename template for new typed note catalogs.
-     *  Use {{ note-type }} in LiquidJS syntax as a placeholder for the note type name. */
-    catalogFilename: string;
+    /** Default directory template for new typed note Bases.
+     *  Use {{ NOTETYPE }} in LiquidJS syntax as a placeholder for the note type name. */
+    baseDir: string;
+    /** Default filename template for new typed note Bases.
+     *  Use {{ NOTETYPE }} in LiquidJS syntax as a placeholder for the note type name. */
+    baseFilename: string;
     /** Whether to register sentence-case displayNames for all schema properties by default */
-    catalogRemapDisplayNames: boolean;
+    baseRemapDisplayNames: boolean;
     /** Configuration for the auto-appended file.ctime column */
-    catalogCtimeProperty: CatalogTimestampProperty;
+    baseCtimeProperty: BaseTimestampProperty;
     /** Configuration for the auto-appended file.mtime column */
-    catalogMtimeProperty: CatalogTimestampProperty;
+    baseMtimeProperty: BaseTimestampProperty;
     /** Last submitted options for designating a note's type. */
     noteTypeDesignation: NoteTypeDesignationOptions;
 }
@@ -78,10 +78,10 @@ export interface NoteTypeDesignationOptions {
 }
 
 /**
- * Configuration for an auto-appended file timestamp column in a catalog.
+ * Configuration for an auto-appended file timestamp column in a Base.
  */
-export interface CatalogTimestampProperty {
-    /** Whether the column is included in generated catalogs */
+export interface BaseTimestampProperty {
+    /** Whether the column is included in generated Bases */
     enabled: boolean;
     /** Display name shown as the column header */
     displayName: string;
@@ -217,11 +217,11 @@ export const DEFAULT_SETTINGS: TypedNoteWorkflowsSettings = {
     defaultPropertySort: "schema",
     noteTypePropertyFirst: true,
     typedNoteSortDirection: "desc",
-    catalogDir: "",
-    catalogFilename: "{{ note-type }}.base",
-    catalogRemapDisplayNames: true,
-    catalogCtimeProperty: { enabled: true, displayName: "Date file created" },
-    catalogMtimeProperty: { enabled: true, displayName: "Date file modified" },
+    baseDir: "Bases/",
+    baseFilename: "{{ NOTETYPE }}.base",
+    baseRemapDisplayNames: true,
+    baseCtimeProperty: { enabled: true, displayName: "Date file created" },
+    baseMtimeProperty: { enabled: true, displayName: "Date file modified" },
     noteTypeDesignation: {
         targetNoteType: "",
         updateFileLocation: true,

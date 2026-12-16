@@ -146,8 +146,7 @@ Command labels begin with a scope so related actions group together:
 | `Note properties:` | Sort, insert missing, append missing, prepend missing, and clean the current note's properties. |
 | `Vault:` | Bulk designate note types, update names, and curate typed note properties. |
 | `Navigate:` | Open a typed note or move to the next or previous matching note. |
-| `Note type:` | Create, clone, or rename a note type, copy property definitions, and create a catalog. |
-| `File type:` | Create a Base that supplies candidates and title aliases to file selectors. |
+| `Note type:` | Create, clone, or rename a note type, copy property definitions, and create a Base. |
 | `Workspace:` | Clean the workspace. |
 
 ### Note file: Create typed note
@@ -174,6 +173,9 @@ The live destination uses your **path mappings** and **filename mappings**, with
 all entered properties available to templates. Enable **Override directory** and/or
 **Override filename** to choose another destination. An empty directory override
 means the vault root; the filename accepts an optional `.md` extension.
+The directory override selects the final folder, including when a filename mapping
+contains subdirectories. The filename override accepts only a filename and bypasses
+the entire filename mapping, including its subdirectories.
 
 Click **Create typed note** to write and open the note. When invoked from the command
 palette, selected editor text becomes its body. If a [creation template](#note-creation-templates)
@@ -286,7 +288,8 @@ If the filename already encodes a date prefix (e.g. `20240315T0930--my-note.md`)
 ### Note file: Update name
 
 Applies the current filename rules to the active note, keeping its current folder
-and extension. The command uses the same note type, title, date precedence, and
+and extension. If a filename mapping includes subdirectories, this command uses
+only its final filename. The command uses the same note type, title, date precedence, and
 filename templates as reshelving. Folder rules are not evaluated. A filename that
 already matches the rules stays unchanged.
 
@@ -390,63 +393,20 @@ Non-interactive *enforce*: adds missing properties **and removes** any propertie
 
 ---
 
-### File type: Create selector Base
+### Note type: Create Base
 
-Creates a standard `.base` table for the candidates of a File or MultiFile property.
-The dialog opens directly and lets you choose the file type, destination directory,
-filename, and columns. The active note's type is selected when available.
-
-The default view filters Markdown notes by the configured **Note type property**.
-It matches the selected type exactly, including membership in a list of types.
-The required Title column uses **Title property**, falling back to the filename
-without its extension when that property is empty. The view sorts by this title.
-Folder, tag, and bookmark bindings alone do not match this property filter.
-
-All additional columns start **off**. Enable any top-level schema property,
-including inherited properties, or file information: date created, date modified,
-full vault-relative path, filename, filename without extension, parent directory,
-extension, size, tags, and outgoing links. Each included column has an editable
-heading alias. Object properties remain whole objects; nested children are not
-exposed as unrelated top-level properties. Changing the file type or choosing
-**Reload columns** reloads the schema and resets the optional columns.
-
-When Fileclass is the selected integration, its **Bases folder** supplies the
-initial directory; otherwise the default is the vault root. The initial filename
-is `selector.<type>.base`. Missing folders are created, and existing destinations
-must be given a different name. The dialog keeps your choices if creation fails.
-
-To use the result in a File or MultiFile property's options, enter the values
-shown under **Connect a file selector**. For example:
-
-```yaml
-baseFile: selectors/selector.person.base
-viewName: Selector
-displayColumn: formula.selector_title
-```
-
-These options follow [Fileclass's link-field configuration](https://mdelobelle.github.io/fileclass/fields/#link-fields-file--media).
-The Base includes the same values in comments for reference. `displayColumn` is
-the column's identifier, regardless of its heading alias. Its formula returns
-plain title text so the picker can write that text as the selected link's alias.
-Creating the Base does not connect it to an existing property or change a schema.
-
-The command uses the selected schema source, including Fileclass's public schema
-API when applicable, Metadata Menu schemas, and standalone files. The generated
-table follows [Obsidian's Bases syntax](https://help.obsidian.md/bases/syntax) and
-requires the core Bases plugin to query it. It does not require Fileclass to
-display it. Typed Note Workflows' own file pickers understand the same three
-selector options; Metadata Menu's own pickers retain their Dataview configuration.
-
-### Note type: Create catalog
-
-Generates an [Obsidian Bases](https://obsidian.md/bases) `.base` file that serves as a live catalog of notes of a chosen note type.
+Generates an [Obsidian Bases](https://obsidian.md/bases) `.base` file listing notes of a chosen note type.
 
 **Flow:**
 1. Choose a note type from the suggester.
-2. Review or edit the destination directory and filename (pre-filled from your catalog settings).
+2. Review or edit the Base directory and filename (pre-filled from your Bases settings).
 3. Click **Create**.
 
-The generated catalog (`.base` file) includes:
+The defaults create `Bases/<note type>.base`, for example `Bases/article.base`.
+Both destination templates accept `{{ NOTETYPE }}` and the resolved note type
+property, such as `{{ fileClass }}` or `{{ _content_type }}`.
+
+The generated Base (`.base` file) includes:
 
 - A filter that selects all notes of the chosen note type.
 - A **Title** column rendered as a clickable link using each note's title property.
@@ -795,17 +755,17 @@ Open **Settings → Typed Note Workflows** and select a subpage. Obsidian suppli
 | **Wrap around navigation** | When navigating past the last note of a note type, wrap to the first (and vice versa). | On |
 | **Typed note list sort direction** | Order for note lists in *Navigate: Open typed note by type* and navigation. Descending puts the most recent date-prefixed filenames first. | Descending |
 
-### Catalogs
+### Bases
 
-Pre-filled defaults for the *Note type: Create catalog* command's dialog, overridable at creation time.
+Pre-filled defaults for the *Note type: Create Base* command's dialog, overridable at creation time.
 
 | Setting | Description | Default |
 |---|---|---|
-| **Catalog directory** | Vault folder for new `.base` catalog files. Use `{{ note-type }}` to insert the note type name. Leave blank for vault root. | *(root)* |
-| **Catalog filename** | Filename template for new catalog files. | `{{ note-type }}.base` |
-| **Remap property names to display names** | Automatically convert schema property names to sentence-case column headers in catalogs. | On |
-| **Include "date created" column** | Add a `file.ctime` column to new catalogs, with configurable display name. | On / `Date file created` |
-| **Include "date modified" column** | Add a `file.mtime` column to new catalogs, with configurable display name. | On / `Date file modified` |
+| **Base directory** | Vault folder for new `.base` files. Use `{{ NOTETYPE }}` to insert the note type name. Leave blank for vault root. | `Bases/` |
+| **Base filename** | Filename template for new Base files. | `{{ NOTETYPE }}.base` |
+| **Remap property names to display names** | Automatically convert schema property names to sentence-case column headers in Bases. | On |
+| **Include "date created" column** | Add a `file.ctime` column to new Bases, with configurable display name. | On / `Date file created` |
+| **Include "date modified" column** | Add a `file.mtime` column to new Bases, with configurable display name. | On / `Date file modified` |
 
 ### Files and folders
 
@@ -820,6 +780,14 @@ Controls which vault folder a typed note is filed into, based on its note type v
 
 Regex capture groups are available as `$1`, `$2`, etc. All properties are available as template variables.
 
+`{{ NOTETYPE }}` inserts the current note type in every template context: path
+mappings, filename mappings, Base directory and filename templates, and note
+creation bodies. It uses the selected schema source and any manual **Note type
+property** override, so templates keep working when the property name changes.
+The actual property remains available too, for example `{{ fileClass }}` or
+`{{ _content_type }}`. `NOTETYPE` is reserved at the top level and does not add
+a property to the note.
+
 **Examples**
 
 | Pattern | Template | Result for an `article` note |
@@ -832,6 +800,28 @@ Mappings can be reordered by drag-and-drop. The default maps every note type to 
 #### Filename mappings
 
 Controls how typed notes are named, based on their note type. Same **[regex pattern, LiquidJS template]** structure as path mappings. `{{ date }}` expands to a `YYYYMMDDTHHmm` timestamp; all properties are available as variables.
+
+A filename template can include relative subdirectories separated by `/`, such as
+`articles/{{ title }}`. During creation and reshelving with renaming enabled, these
+subdirectories are appended to the folder from the path mapping. The extension is
+added to the final filename. Absolute paths, `.` and `..` components, empty path
+components, backslashes, and invalid filename characters are rejected before writes.
+An explicit directory override selects the final folder and ignores the mapped
+subdirectories. **Update name** keeps the current folder and uses only the final
+filename. Reshelving with renaming disabled bypasses filename mappings entirely.
+
+For example, keep the path mapping `^(.+)$` → `Notes/$1` and add a filename
+mapping for `^Literature--.+$`:
+
+```liquid
+{% assign ck = citation-key | default: "" | strip %}{% if ck != "" %}{{ ck | slice: 0, 1 | upcase }}/{{ ck }}--{% endif %}{{ title }}
+```
+
+For a `Literature--Digest` note titled `Example paper`, `citation-key: smith2024`
+produces `Notes/Literature--Digest/S/smith2024--Example paper.md`. A missing, null,
+empty, or whitespace-only key produces `Notes/Literature--Digest/Example paper.md`.
+The exact property name is `citation-key`; other citation-key properties are not
+used by this example.
 
 **Examples**
 
@@ -888,7 +878,7 @@ existing template engine, unknown filters are ignored.
 
 | Variable | Meaning |
 |---|---|
-| `{{ note-type }}` | Selected note type, regardless of the configured note type property name. |
+| `{{ NOTETYPE }}` | Selected note type, regardless of the configured note type property name. |
 | `{{ title }}` | Full title from the configured title property, before filename sanitization or truncation. |
 | `{{ filename }}` | Final filename including `.md`, such as `20261201T0930--Example.md`. |
 | `{{ basename }}` | Final filename without `.md`. |
@@ -902,9 +892,9 @@ existing template engine, unknown filters are ignored.
 The listed metadata names and `properties` are reserved at the top level. For
 example, `{{ path }}` always means the final destination; `{{ properties.path }}`
 accesses a form property named `path`. `{{ properties["date"] }}` accesses a form
-date property instead of the filename date prefix. These additional metadata
-variables are specific to creation templates; other template contexts retain
-their existing variables.
+date property instead of the filename date prefix. `NOTETYPE` is available in
+every template context. The destination variables and `properties` record in
+this table are specific to creation templates.
 
 Filename and folder overrides, including a destination selected by an
 integration's confirmation callback, are reflected in these variables. File
@@ -919,7 +909,7 @@ For an `^article$` mapping, enter this inline text or save it in a template note
 ```liquid
 # {{ title }}
 
-Type: {{ note-type }}
+Type: {{ NOTETYPE }}
 File: {{ path }}
 Author: {{ author | default: "Unknown" }}
 
@@ -962,4 +952,4 @@ interactive form, the error leaves entered values available for retry.
 
 ## Acknowledgements
 
-Typed Note Workflows supports the fileClass schema format maintained by mdelobelle in [Fileclass](https://github.com/mdelobelle/fileclass) and [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and uses [LiquidJS](https://liquidjs.com) for path, filename, catalog, and note creation templates.
+Typed Note Workflows supports the fileClass schema format maintained by mdelobelle in [Fileclass](https://github.com/mdelobelle/fileclass) and [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and uses [LiquidJS](https://liquidjs.com) for path, filename, Base, and note creation templates.

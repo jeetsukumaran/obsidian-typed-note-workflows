@@ -162,7 +162,7 @@ for (const submenus of [true, false]) {
         }
         const schemaMenu = openFileMenu(env, env.app.vault.getAbstractFileByPath("types/project.md"), submenus);
         assert.deepEqual(schemaMenu.actions.map(item => item.title), [...noteCommandNames(env), "Rename note type", "Copy properties from…"]);
-        for (const path of ["picture.png", "catalog.base", "canvas.canvas"]) {
+        for (const path of ["picture.png", "notes.base", "canvas.canvas"]) {
             const { menu } = openFileMenu(env, new env.file.constructor(path), submenus);
             assert.equal(menu.items.length, 0);
         }

@@ -24,8 +24,7 @@ import {
     bulkRenameTypedNoteFiles,
     cleanWorkspace,
     curateVault,
-    createTypedNoteCatalog,
-    createSelectorBase,
+    createTypedNoteBase,
     cloneNoteType,
     createNoteType,
     renameNoteType,
@@ -276,19 +275,12 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                 ),
         });
 
-        // Catalog commands
+        // Base commands
         this.addCommand({
-            id: "create-typed-note-catalog",
-            name: "Note type: Create catalog",
+            id: "create-typed-note-base",
+            name: "Note type: Create Base",
             callback: () =>
-                createTypedNoteCatalog(this.app, this.settings, this.noteTypeService),
-        });
-
-        // Selector Base command
-        this.addCommand({
-            id: "create-selector-base",
-            name: "File type: Create selector Base",
-            callback: () => createSelectorBase(this.app, this.settings, this.noteTypeService),
+                createTypedNoteBase(this.app, this.settings, this.noteTypeService),
         });
 
         this.addCommand({
@@ -430,18 +422,18 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
         if (loaded?.filenameMappings) {
             this.settings.filenameMappings = loaded.filenameMappings;
         }
-        if (loaded?.catalogCtimeProperty) {
-            this.settings.catalogCtimeProperty = Object.assign(
+        if (loaded?.baseCtimeProperty) {
+            this.settings.baseCtimeProperty = Object.assign(
                 {},
-                DEFAULT_SETTINGS.catalogCtimeProperty,
-                loaded.catalogCtimeProperty
+                DEFAULT_SETTINGS.baseCtimeProperty,
+                loaded.baseCtimeProperty
             );
         }
-        if (loaded?.catalogMtimeProperty) {
-            this.settings.catalogMtimeProperty = Object.assign(
+        if (loaded?.baseMtimeProperty) {
+            this.settings.baseMtimeProperty = Object.assign(
                 {},
-                DEFAULT_SETTINGS.catalogMtimeProperty,
-                loaded.catalogMtimeProperty
+                DEFAULT_SETTINGS.baseMtimeProperty,
+                loaded.baseMtimeProperty
             );
         }
     }

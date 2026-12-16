@@ -1,7 +1,7 @@
 import { App, Modal, Notice, Setting, TFile } from "obsidian";
-import { TypedNoteWorkflowsSettings, PropertyDefinition, CatalogTimestampProperty } from "../types";
+import { TypedNoteWorkflowsSettings, PropertyDefinition, BaseTimestampProperty } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { ensureFolderExists, liquidEngine } from "../utils/pathUtils";
+import { ensureFolderExists, expandTemplate } from "../utils/pathUtils";
 import { openFile } from "../utils/helpers";
 
 // ─── String helpers ────────────────────────────────────────────────────────────
@@ -16,16 +16,6 @@ function toSentenceCase(propertyName: string): string {
 /** "workflow-effort" → "workflow_effort"  (safe YAML key / formula identifier) */
 function toFormulaKey(propertyName: string): string {
     return propertyName.replace(/[^a-zA-Z0-9]/g, "_");
-}
-
-/**
- * Expand a catalog template string using LiquidJS.
- * The variable `note-type` is set to the selected note type name.
- * Example: `{{ note-type }}.base` → `article.base`
- */
-async function expandCatalogTemplate(template: string, noteTypeName: string): Promise<string> {
-    const result: string = await liquidEngine.parseAndRender(template, { "note-type": noteTypeName });
-    return result;
 }
 
 // ─── .base content generation ─────────────────────────────────────────────────
@@ -47,8 +37,8 @@ function generateBaseContent(
     properties: PropertyDefinition[],
     titlePropertyName: string,
     remapDisplayNames: boolean,
-    ctimeProperty: CatalogTimestampProperty,
-    mtimeProperty: CatalogTimestampProperty
+    ctimeProperty: BaseTimestampProperty,
+    mtimeProperty: BaseTimestampProperty
 ): string {
     const formulaLines: string[] = [];
     const orderItems: string[] = [];
@@ -130,7 +120,7 @@ function generateBaseContent(
 
     parts.push("views:");
     parts.push("  - type: table");
-    parts.push(`    name: "${toSentenceCase(selectedNoteType)} catalog"`);
+    parts.push(`    name: "${toSentenceCase(selectedNoteType)} Base"`);
     parts.push("    order:");
     parts.push(orderItems.join("\n"));
 
@@ -139,17 +129,17 @@ function generateBaseContent(
 
 // ─── Dialog modal ─────────────────────────────────────────────────────────────
 
-interface CatalogOptions {
+interface BaseOptions {
     selectedNoteType: string;
     dir: string;
     filename: string;
     remapDisplayNames: boolean;
-    ctimeProperty: CatalogTimestampProperty;
-    mtimeProperty: CatalogTimestampProperty;
+    ctimeProperty: BaseTimestampProperty;
+    mtimeProperty: BaseTimestampProperty;
 }
 
 /**
- * Modal that lets the user confirm / tweak the catalog destination before
+ * Modal that lets the user confirm / tweak the Base destination before
  * the .base file is created.
  *
  * Displays:
@@ -158,15 +148,15 @@ interface CatalogOptions {
  *   2. Destination directory (editable, pre-filled from settings template)
  *   3. Filename (editable, pre-filled from settings template)
  */
-class CreateCatalogModal extends Modal {
+class CreateBaseModal extends Modal {
     private noteTypeNames: string[];
-    private options: CatalogOptions;
-    private onSubmit: ((opts: CatalogOptions | null) => void) | null = null;
+    private options: BaseOptions;
+    private onSubmit: ((opts: BaseOptions | null) => void) | null = null;
 
     constructor(
         app: App,
         noteTypeNames: string[],
-        defaultOptions: CatalogOptions
+        defaultOptions: BaseOptions
     ) {
         super(app);
         this.noteTypeNames = noteTypeNames;
@@ -176,12 +166,12 @@ class CreateCatalogModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.createEl("h3", { text: "Create typed note catalog" });
+        contentEl.createEl("h3", { text: "Create typed note Base" });
 
         // ── Note type selector ──────────────────────────────────────────────────
         new Setting(contentEl)
             .setName("Note type")
-            .setDesc("The note type this catalog will query.")
+            .setDesc("The note type this Base will query.")
             .addDropdown((dd) => {
                 for (const t of this.noteTypeNames) dd.addOption(t, t);
                 dd.setValue(this.options.selectedNoteType);
@@ -193,21 +183,21 @@ class CreateCatalogModal extends Modal {
 
         // ── Destination directory ──────────────────────────────────────────
         new Setting(contentEl)
-            .setName("Destination directory")
+            .setName("Base directory")
             .setDesc("Folder path where the .base file will be created. Created if it does not exist.")
             .addText((text) => {
                 text.setValue(this.options.dir)
-                    .setPlaceholder("E.g., 'catalogs/'.")
+                    .setPlaceholder("E.g., 'Bases/'.")
                     .onChange((v) => { this.options.dir = v.trim(); });
             });
 
         // ── Filename ───────────────────────────────────────────────────────
         new Setting(contentEl)
-            .setName("Filename")
+            .setName("Base filename")
             .setDesc("Filename for the .base file (include the .base extension).")
             .addText((text) => {
                 text.setValue(this.options.filename)
-                    .setPlaceholder("E.g., '{{ note-type }}.base'.")
+                    .setPlaceholder("E.g., 'article.base'.")
                     .onChange((v) => { this.options.filename = v.trim(); });
             });
 
@@ -259,7 +249,7 @@ class CreateCatalogModal extends Modal {
         }
     }
 
-    private resolve(opts: CatalogOptions | null): void {
+    private resolve(opts: BaseOptions | null): void {
         if (this.onSubmit) {
             const cb = this.onSubmit;
             this.onSubmit = null;
@@ -276,7 +266,7 @@ class CreateCatalogModal extends Modal {
     ): void {
         new Setting(container)
             .setName(label)
-            .setDesc("Display name used as the column header in the catalog.")
+            .setDesc("Display name used as the column header in the Base.")
             .addToggle((toggle) =>
                 toggle
                     .setValue(this.options[key].enabled)
@@ -297,7 +287,7 @@ class CreateCatalogModal extends Modal {
             );
     }
 
-    openAndGetValue(): Promise<CatalogOptions | null> {
+    openAndGetValue(): Promise<BaseOptions | null> {
         return new Promise((resolve) => {
             this.onSubmit = resolve;
             this.open();
@@ -339,7 +329,7 @@ class CollisionModal extends Modal {
         contentEl.empty();
         contentEl.createEl("h3", { text: "File already exists" });
         contentEl.createEl("p", {
-            text: `A catalog already exists at: ${this.existingPath}`,
+            text: `A Base already exists at: ${this.existingPath}`,
             cls: "setting-item-description",
         });
 
@@ -453,14 +443,14 @@ async function resolvePathWithCollision(
 // ─── Command entry point ───────────────────────────────────────────────────────
 
 /**
- * "Create typed note catalog" command.
+ * "Create typed note Base" command.
  *
  * Flow:
  *  1. Show note type suggester → user picks a note type
  *  2. Show options dialog (note type re-selectable, dir + filename pre-filled)
  *  3. Generate schema-aware .base file and open it
  */
-export async function createTypedNoteCatalog(
+export async function createTypedNoteBase(
     app: App,
     settings: TypedNoteWorkflowsSettings,
     noteTypeService: NoteTypeService
@@ -475,29 +465,31 @@ export async function createTypedNoteCatalog(
         const suggester = new StringSuggesterModal(
             app,
             noteTypeNames,
-            "Create typed note catalog — choose note type"
+            "Create typed note Base — choose note type"
         );
         const selectedNoteType = await suggester.openAndGetValue();
         if (!selectedNoteType) return;
 
-        // 3. Compute default dir / filename by expanding {{ note-type }}
-        const defaultDir = await expandCatalogTemplate(settings.catalogDir, selectedNoteType);
-        const defaultFilename = await expandCatalogTemplate(settings.catalogFilename, selectedNoteType);
+        // 3. Render defaults with both NOTETYPE and the resolved note type property.
+        const noteTypePropertyName = noteTypeService.getNoteTypePropertyName();
+        const context = { [noteTypePropertyName]: selectedNoteType };
+        const defaultDir = await expandTemplate(settings.baseDir, context, selectedNoteType);
+        const defaultFilename = await expandTemplate(settings.baseFilename, context, selectedNoteType);
 
         // 4. Options dialog (note type pre-selected, dir + filename editable)
-        const modal = new CreateCatalogModal(app, noteTypeNames, {
+        const modal = new CreateBaseModal(app, noteTypeNames, {
             selectedNoteType,
             dir: defaultDir,
             filename: defaultFilename,
-            remapDisplayNames: settings.catalogRemapDisplayNames,
-            ctimeProperty: { ...settings.catalogCtimeProperty },
-            mtimeProperty: { ...settings.catalogMtimeProperty },
+            remapDisplayNames: settings.baseRemapDisplayNames,
+            ctimeProperty: { ...settings.baseCtimeProperty },
+            mtimeProperty: { ...settings.baseMtimeProperty },
         });
         const opts = await modal.openAndGetValue();
         if (!opts) return;
 
         // 5. Normalise filename, resolve dir, handle collisions
-        let filename = opts.filename || `catalog.${opts.selectedNoteType}.base`;
+        let filename = opts.filename || `${opts.selectedNoteType}.base`;
         if (!filename.endsWith(".base")) filename += ".base";
 
         const dir = opts.dir.replace(/\/+$/, ""); // strip trailing slashes
@@ -511,7 +503,6 @@ export async function createTypedNoteCatalog(
         const orderedProperties = (await noteTypeService.getNoteTypePropertyInfo(opts.selectedNoteType))?.properties ?? [];
 
         // 7. Generate .base content
-        const noteTypePropertyName = noteTypeService.getNoteTypePropertyName();
         const content = generateBaseContent(
             noteTypePropertyName,
             opts.selectedNoteType,
@@ -537,9 +528,9 @@ export async function createTypedNoteCatalog(
             file = await app.vault.create(fullPath, content);
         }
         await openFile(app, file);
-        new Notice(`${replace ? "Replaced" : "Created"} catalog: ${fullPath}`);
+        new Notice(`${replace ? "Replaced" : "Created"} Base: ${fullPath}`);
     } catch (error) {
-        console.error("Typed Note Workflows: Error creating catalog", error);
-        new Notice(`Error creating catalog: ${error instanceof Error ? error.message : String(error)}`);
+        console.error("Typed Note Workflows: Error creating Base", error);
+        new Notice(`Error creating Base: ${error instanceof Error ? error.message : String(error)}`);
     }
 }

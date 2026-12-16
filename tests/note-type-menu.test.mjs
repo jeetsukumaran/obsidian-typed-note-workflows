@@ -9,7 +9,7 @@ const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 const schemas = { zebra: { fields: [] }, "nested/Research": { fields: [] }, alpha: { fields: [] } };
 
 for (const source of ["none", "fileclass", "metadata-menu"]) {
-    test(`Designate type lists the current ${source} catalog and designates using its type property`, async () => {
+    test(`Designate type lists the current ${source} type list and designates using its type property`, async () => {
         const env = await designationHost({ source, schemas, providerSettings: { fileClassAlias: "kind" },
             settings: { noteTypesPath: source === "none" ? "types" : null }, options: { updateFileLocation: false } });
         const { menu, noteTypeGroup, noteTypes } = openFileMenu(env, env.file);

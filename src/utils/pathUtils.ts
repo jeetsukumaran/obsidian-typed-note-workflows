@@ -8,7 +8,7 @@ const DATE_PREFIX_REGEX = /^(\d{8}T\d{4})--/;
 // ─── Liquid engine ─────────────────────────────────────────────────────────────
 
 /**
- * Shared LiquidJS engine used by path, filename, catalog, and note creation templates.
+ * Shared LiquidJS engine used by path, filename, Base, and note creation templates.
  *
  * Options:
  *   strictVariables: false → undefined context keys resolve to '' rather than
@@ -18,7 +18,7 @@ const DATE_PREFIX_REGEX = /^(\d{8}T\d{4})--/;
  *                            mis-typed filter in user settings doesn't crash the
  *                            plugin.
  */
-export const liquidEngine = new Liquid({
+const liquidEngine = new Liquid({
     strictVariables: false,
     strictFilters: false,
 });
@@ -67,13 +67,18 @@ export type TemplateContext = Record<string, unknown>;
  *   {% if tag %}[{{ tag }}]{% endif %}
  *   {% if archived %}archived/{% else %}live/{% endif %}{{ date }}--{{ title }}
  *
- * The `date` key is reserved and pre-populated with the YYYYMMDDTHHmm prefix.
- * All other keys are drawn from the note's properties.
+ * `NOTETYPE` always contains the resolved note type, independently of the
+ * property name used by the selected schema source. Other variables come from
+ * the caller's context, including the original note type property.
  *
  * See https://liquidjs.com/tutorials/intro-to-liquid.html for full syntax.
  */
-export async function expandTemplate(template: string, ctx: TemplateContext): Promise<string> {
-    const result: string = await liquidEngine.parseAndRender(template, ctx);
+export async function expandTemplate(
+    template: string,
+    ctx: TemplateContext,
+    noteType: string | null | undefined
+): Promise<string> {
+    const result: string = await liquidEngine.parseAndRender(template, { ...ctx, NOTETYPE: noteType ?? "" });
     return result;
 }
 
@@ -97,7 +102,7 @@ export async function getDestinationFolder(
         const match = noteTypeValue.match(new RegExp(pattern));
         if (match) {
             const withGroups = template.replace(/\$(\d+)/g, (_, n) => match[parseInt(n)] || "");
-            return expandTemplate(withGroups, ctx);
+            return expandTemplate(withGroups, ctx, noteTypeValue);
         }
     }
     return null;
@@ -137,14 +142,15 @@ export function getFilenamePattern(
 }
 
 /**
- * Build a basename from a LiquidJS template using the provided context.
+ * Build a relative filename path without its extension from a LiquidJS template.
  * `{{ date }}` expands to `datePrefix`; all other tokens expand via the context.
  */
 export async function buildFilenameFromPattern(
     pattern: string,
     ctx: TemplateContext,
     datePrefix: string,
-    maxTitleLength: number
+    maxTitleLength: number,
+    noteType: string | null | undefined
 ): Promise<string> {
     const titleRaw = ctx["title"];
     const titleStr = typeof titleRaw === "string" ? titleRaw : "";
@@ -157,7 +163,7 @@ export async function buildFilenameFromPattern(
         date: datePrefix,
     };
 
-    const result = (await expandTemplate(pattern, fullCtx)).trim();
+    const result = (await expandTemplate(pattern, fullCtx, noteType)).trim();
     return result || `${datePrefix}--untitled`;
 }
 
@@ -187,21 +193,33 @@ export async function computeFilePath(
     const ctx: TemplateContext = { ...properties };
     if (title != null) ctx["title"] = title;
 
-    const folder = overrides.folder ?? (await getDestinationFolder(noteTypeValue, settings.pathMappings, ctx)) ?? "";
+    const baseFolder = overrides.folder ?? (await getDestinationFolder(noteTypeValue, settings.pathMappings, ctx)) ?? "";
 
     const datePrefix =
         existingDatePrefix ||
         (ctime ? generateDatePrefix(new Date(ctime)) : null) ||
         generateDatePrefix();
 
-    const basename = overrides.basename ?? await buildFilenameFromPattern(
+    const relativeFilename = overrides.basename ?? await buildFilenameFromPattern(
         getFilenamePattern(noteTypeValue, settings.filenameMappings),
         ctx,
         datePrefix,
-        settings.maxTitleLength
+        settings.maxTitleLength,
+        noteTypeValue
     );
 
-    const filename = `${basename}.${overrides.extension ?? "md"}`;
+    const extension = overrides.extension ?? "md";
+    // Only mapping templates accept subpaths. An explicit basename bypasses the
+    // mapping, while an explicit folder selects the final directory unchanged.
+    const parts = overrides.basename === undefined
+        ? splitVaultRelativePath(`${relativeFilename}.${extension}`)
+        : [`${relativeFilename}.${extension}`];
+    const filename = parts.pop()!;
+    const basename = filename.slice(0, -(extension.length + 1));
+    if (!basename || basename === "." || basename === "..") {
+        throw new Error("Filename mappings must end with a filename, not a folder separator, '.' or '..'.");
+    }
+    const folder = overrides.folder ?? [baseFolder.replace(/\/+$/, ""), ...parts].filter(Boolean).join("/");
     const fullPath = folder ? `${folder}/${filename}` : filename;
 
     return { fullPath, folder, basename, datePrefix };
@@ -254,6 +272,16 @@ function resolveDateFromProperties(
 
 // ─── Folder creation ──────────────────────────────────────────────────────────
 
+/** Validate path components before normalization can conceal an invalid subpath. */
+function splitVaultRelativePath(path: string): string[] {
+    const parts = path.split("/");
+    if (parts.some(part => !part || part === "." || part === ".." || /[\\:*?"<>|]/.test(part) ||
+        [...part].some(character => character.charCodeAt(0) < 32) || part.endsWith(".") || part.endsWith(" "))) {
+        throw new Error("Use a vault-relative path with valid folder and file names; '.' and '..' are not allowed.");
+    }
+    return parts;
+}
+
 /** Validate a new vault file destination before creating any folders or files. */
 export function validateNewVaultFilePath(app: App, folder: string, filename: string, allowExisting = false): string {
     if (!filename.trim() || filename === "." || filename === ".." || /[/\\]/.test(filename)) {
@@ -261,11 +289,7 @@ export function validateNewVaultFilePath(app: App, folder: string, filename: str
     }
     folder = folder.replace(/\/+$/, "");
     const fullPath = folder ? `${folder}/${filename}` : filename;
-    const parts = fullPath.split("/");
-    if (parts.some(part => !part || part === "." || part === ".." || /[\\:*?"<>|]/.test(part) ||
-        [...part].some(character => character.charCodeAt(0) < 32) || part.endsWith(".") || part.endsWith(" "))) {
-        throw new Error("Use a vault-relative path with valid folder and file names; '.' and '..' are not allowed.");
-    }
+    const parts = splitVaultRelativePath(fullPath);
     const normalized = normalizePath(fullPath);
     const destination = app.vault.getAbstractFileByPath(normalized);
     if (destination && !(allowExisting && destination instanceof TFile)) throw new Error(`File already exists: ${normalized}`);

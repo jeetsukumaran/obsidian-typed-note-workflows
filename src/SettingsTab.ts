@@ -7,6 +7,7 @@ import { FIELD_TYPES } from "./schema/fieldTypes";
 
 const TEMPLATE_SYNTAX = [
     "Templates use LiquidJS syntax (liquidjs.com). Properties are available as variables.",
+    "{{ NOTETYPE }} inserts the current note type, regardless of the configured property name.",
     "",
     "  {{ property }}                                      → insert property value",
     "  {{ property | default: \"val\" }}                    → fallback when property is absent",
@@ -36,7 +37,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             { type: "page", name: "Note types", desc: "Choose schema sources, definition folders, and default fields.", items: this.noteTypeSettings() },
             { type: "page", name: "Properties", desc: "Configure property names, sorting, and date formatting.", items: this.propertySettings() },
             { type: "page", name: "Navigation", desc: "Set note list order and wrap-around navigation.", items: this.navigationSettings() },
-            { type: "page", name: "Catalogs", desc: "Set default catalog paths, display names, and date columns.", items: this.catalogSettings() },
+            { type: "page", name: "Bases", desc: "Set default Base paths, display names, and date columns.", items: this.baseSettings() },
             { type: "page", name: "Files and folders", desc: "Configure filename dates, title length, and path and filename mappings.", items: this.fileSettings() },
             { type: "page", name: "Note creation templates", desc: "Map note types to inline templates or Markdown notes in the vault.", items: this.creationTemplateSettings() },
         ];
@@ -251,40 +252,40 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
         ];
     }
 
-    private catalogSettings(): SettingDefinitionItem[] {
+    private baseSettings(): SettingDefinitionItem[] {
         return [
             {
-                name: "Catalog directory",
-                desc: "Vault folder where catalog files are created. " +
-                    "Leave empty to place catalogs in the vault root. " +
+                name: "Base directory",
+                desc: "Vault folder where Base files are created. " +
+                    "Leave empty to place Bases in the vault root. " +
                     "Folders are created automatically as needed. " +
-                    "Use {{ note-type }} in LiquidJS syntax to insert the note type name.",
+                    "Use {{ NOTETYPE }} in LiquidJS syntax to insert the note type name.",
                 render: setting => {
                     setting
                         .addText((text) =>
                             text
-                                .setPlaceholder("(vault root)")
-                                .setValue(this.plugin.settings.catalogDir)
+                                .setPlaceholder(DEFAULT_SETTINGS.baseDir)
+                                .setValue(this.plugin.settings.baseDir)
                                 .onChange(async (value) => {
-                                    this.plugin.settings.catalogDir = value.trim();
+                                    this.plugin.settings.baseDir = value.trim();
                                     await this.plugin.saveSettings();
                                 })
                         );
                 },
             },
             {
-                name: "Catalog filename",
-                desc: "Filename template for new catalog files (must end with .base). " +
-                    "Example: 'catalog.{{ note-type }}.base'.",
+                name: "Base filename",
+                desc: "Filename template for new Base files (must end with .base). " +
+                    "Use {{ NOTETYPE }} for the current note type, or its configured property name, such as {{ fileClass }}.",
                 render: setting => {
                     setting
                         .addText((text) =>
                             text
-                                .setPlaceholder(DEFAULT_SETTINGS.catalogFilename)
-                                .setValue(this.plugin.settings.catalogFilename)
+                                .setPlaceholder(DEFAULT_SETTINGS.baseFilename)
+                                .setValue(this.plugin.settings.baseFilename)
                                 .onChange(async (value) => {
-                                    this.plugin.settings.catalogFilename =
-                                        value || DEFAULT_SETTINGS.catalogFilename;
+                                    this.plugin.settings.baseFilename =
+                                        value || DEFAULT_SETTINGS.baseFilename;
                                     await this.plugin.saveSettings();
                                 })
                         );
@@ -292,17 +293,17 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             },
             {
                 name: "Remap property names to display names",
-                desc: "Default for the per-catalog checkbox. " +
-                    "When on, newly created catalogs register sentence-case display names for all schema properties " +
+                desc: "Default for the Base creation dialog's checkbox. " +
+                    "When on, newly created Bases register sentence-case display names for all schema properties " +
                     "(e.g. \"workflow-effort\" → \"Workflow effort\"). " +
-                    "Can be overridden each time in the catalog creation dialog.",
+                    "Can be overridden each time in the Base creation dialog.",
                 render: setting => {
                     setting
                         .addToggle((toggle) =>
                             toggle
-                                .setValue(this.plugin.settings.catalogRemapDisplayNames)
+                                .setValue(this.plugin.settings.baseRemapDisplayNames)
                                 .onChange(async (value) => {
-                                    this.plugin.settings.catalogRemapDisplayNames = value;
+                                    this.plugin.settings.baseRemapDisplayNames = value;
                                     await this.plugin.saveSettings();
                                 })
                         );
@@ -310,16 +311,16 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             },
             {
                 name: "Include \"date created\" column (file.ctime)",
-                desc: "Append a creation-date column to generated catalogs by default. " +
+                desc: "Append a creation-date column to generated Bases by default. " +
                     "The text input sets the default display name for the column header.",
                 render: setting => {
                     setting
                         .addToggle((toggle) =>
                             toggle
-                                .setValue(this.plugin.settings.catalogCtimeProperty.enabled)
+                                .setValue(this.plugin.settings.baseCtimeProperty.enabled)
                                 .onChange(async (value) => {
-                                    this.plugin.settings.catalogCtimeProperty = {
-                                        ...this.plugin.settings.catalogCtimeProperty,
+                                    this.plugin.settings.baseCtimeProperty = {
+                                        ...this.plugin.settings.baseCtimeProperty,
                                         enabled: value,
                                     };
                                     await this.plugin.saveSettings();
@@ -327,12 +328,12 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                         )
                         .addText((text) =>
                             text
-                                .setPlaceholder(DEFAULT_SETTINGS.catalogCtimeProperty.displayName)
-                                .setValue(this.plugin.settings.catalogCtimeProperty.displayName)
+                                .setPlaceholder(DEFAULT_SETTINGS.baseCtimeProperty.displayName)
+                                .setValue(this.plugin.settings.baseCtimeProperty.displayName)
                                 .onChange(async (value) => {
-                                    this.plugin.settings.catalogCtimeProperty = {
-                                        ...this.plugin.settings.catalogCtimeProperty,
-                                        displayName: value || DEFAULT_SETTINGS.catalogCtimeProperty.displayName,
+                                    this.plugin.settings.baseCtimeProperty = {
+                                        ...this.plugin.settings.baseCtimeProperty,
+                                        displayName: value || DEFAULT_SETTINGS.baseCtimeProperty.displayName,
                                     };
                                     await this.plugin.saveSettings();
                                 })
@@ -341,16 +342,16 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             },
             {
                 name: "Include \"date modified\" column (file.mtime)",
-                desc: "Append a last-modified column to generated catalogs by default. " +
+                desc: "Append a last-modified column to generated Bases by default. " +
                     "The text input sets the default display name for the column header.",
                 render: setting => {
                     setting
                         .addToggle((toggle) =>
                             toggle
-                                .setValue(this.plugin.settings.catalogMtimeProperty.enabled)
+                                .setValue(this.plugin.settings.baseMtimeProperty.enabled)
                                 .onChange(async (value) => {
-                                    this.plugin.settings.catalogMtimeProperty = {
-                                        ...this.plugin.settings.catalogMtimeProperty,
+                                    this.plugin.settings.baseMtimeProperty = {
+                                        ...this.plugin.settings.baseMtimeProperty,
                                         enabled: value,
                                     };
                                     await this.plugin.saveSettings();
@@ -358,12 +359,12 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                         )
                         .addText((text) =>
                             text
-                                .setPlaceholder(DEFAULT_SETTINGS.catalogMtimeProperty.displayName)
-                                .setValue(this.plugin.settings.catalogMtimeProperty.displayName)
+                                .setPlaceholder(DEFAULT_SETTINGS.baseMtimeProperty.displayName)
+                                .setValue(this.plugin.settings.baseMtimeProperty.displayName)
                                 .onChange(async (value) => {
-                                    this.plugin.settings.catalogMtimeProperty = {
-                                        ...this.plugin.settings.catalogMtimeProperty,
-                                        displayName: value || DEFAULT_SETTINGS.catalogMtimeProperty.displayName,
+                                    this.plugin.settings.baseMtimeProperty = {
+                                        ...this.plugin.settings.baseMtimeProperty,
+                                        displayName: value || DEFAULT_SETTINGS.baseMtimeProperty.displayName,
                                     };
                                     await this.plugin.saveSettings();
                                 })
@@ -439,6 +440,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 name: "Filename mappings",
                 desc: "Map the note type value to a filename template. The first matching pattern wins. " +
                     "{{ date }} expands to the YYYYMMDDTHHmm date prefix; any property is available as a LiquidJS variable. " +
+                    "Use / for subdirectories beneath the path mapping, for example articles/{{ title }}. " +
                     "Example: {{ date }}--{{ title }} produces '20240315T0930--My Note'.",
                 render: setting => {
                     setting.settingEl.addClass("tnw-settings-editor");
@@ -465,7 +467,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 help.createEl("div", { cls: "tnw-code-hint", text: [
                     TEMPLATE_SYNTAX,
                     "",
-                    "{{ note-type }} → selected note type, regardless of the configured property name",
+                    "{{ NOTETYPE }} → selected note type, regardless of the configured property name",
                     "{{ title }} → full title from the creation form",
                     "{{ filename }} → final filename, including .md",
                     "{{ basename }} → final filename without .md",
@@ -477,7 +479,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                     "",
                     "Example inline text:",
                     "# {{ title }}",
-                    "Type: {{ note-type }}",
+                    "Type: {{ NOTETYPE }}",
                     '{% for tag in properties.tags %}- {{ tag }}\n{% endfor %}',
                     "",
                     "Example Markdown note path: Templates/Article.md (a literal path, not a template).",
@@ -752,7 +754,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 const renderValue = (): void => {
                     valueContainer.empty();
                     const input = template.source === "inline"
-                        ? valueContainer.createEl("textarea", { attr: { rows: "6", "aria-label": "Inline creation template" }, placeholder: "# {{ title }}\n\nType: {{ note-type }}" })
+                        ? valueContainer.createEl("textarea", { attr: { rows: "6", "aria-label": "Inline creation template" }, placeholder: "# {{ title }}\n\nType: {{ NOTETYPE }}" })
                         : valueContainer.createEl("input", { type: "text", attr: { "aria-label": "Markdown template path" }, placeholder: "Templates/Article.md" });
                     input.value = template.value;
                     input.addEventListener("input", () => {
