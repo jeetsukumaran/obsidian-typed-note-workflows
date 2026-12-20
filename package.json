@@ -1,6 +1,6 @@
 {
   "name": "obsidian-typed-note-workflows",
-  "version": "1.2.3",
+  "version": "0.1.0",
   "description": "Create, navigate, and organize typed notes with schema-aware note property management.",
   "main": "main.js",
   "scripts": {
