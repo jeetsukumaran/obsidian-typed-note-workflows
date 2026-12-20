@@ -262,3 +262,15 @@ for (const folder of [false, true]) {
         assert.equal(env.errors.length, 0);
     });
 }
+
+for (const active of [false, true]) {
+    test(`note commands ${active ? "are available" : "are hidden"} without changing notes during palette checks`, async () => {
+        const env = await designationHost({ active });
+        const command = env.plugin.commands.get("sort-properties");
+        const before = structuredClone(env.frontmatter);
+        assert.equal(command.checkCallback(true), active);
+        assert.deepEqual(env.frontmatter, before);
+        assert.deepEqual(env.created, []);
+        assert.deepEqual(env.notices, []);
+    });
+}

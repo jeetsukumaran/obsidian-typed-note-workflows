@@ -156,14 +156,14 @@ export class BulkDesignatePreviewModal extends Modal {
             });
 
             // File path
-            row.createEl("span", {
+            row.createSpan({
                 text: entry.file.path,
                 cls: "tnw-bulk-preview-path",
             });
 
             // Current note type annotation (if the file already has a note type set)
             if (entry.currentNoteType !== undefined) {
-                row.createEl("span", {
+                row.createSpan({
                     text: `← ${entry.currentNoteType}`,
                     cls: "tnw-bulk-preview-current-note-type",
                 });

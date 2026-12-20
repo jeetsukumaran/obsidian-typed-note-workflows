@@ -91,7 +91,6 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
     }
 
     private registerCommands(): void {
-        /* eslint-disable obsidianmd/ui/sentence-case -- Command labels use the requested "Scope: Action" capitalization. */
         // The palette and file menu share definitions; only the target differs.
         const noteCommands = new Map<string, NoteCommand[]>([["file", []], ["properties", []]]);
         const addNoteCommand = (scope: "file" | "properties", command: NoteCommand): void => {
@@ -106,7 +105,18 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
             const commands = noteCommands.get(scope) ?? [];
             commands.push(reportedCommand);
             noteCommands.set(scope, commands);
-            this.addCommand({ ...reportedCommand, callback: () => reportedCommand.callback() });
+            this.addCommand({
+                ...reportedCommand,
+                checkCallback: checking => {
+                    const file = this.app.workspace.getActiveFile();
+                    if (!file || (file.extension !== "md" && file.extension !== "qmd")) return false;
+                    if (!checking) void reportedCommand.callback(file).catch(error => {
+                        console.error("Typed Note Workflows: Note command failed", error);
+                        new Notice(error instanceof Error ? error.message : String(error));
+                    });
+                    return true;
+                },
+            });
         };
 
         // Creation belongs to the palette and folder menus, not existing notes.
@@ -326,8 +336,6 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
                     this.notePropertiesService
                 ),
         });
-
-        /* eslint-enable obsidianmd/ui/sentence-case */
 
         // File actions use the clicked note; folder actions preselect its scope.
         this.registerEvent(

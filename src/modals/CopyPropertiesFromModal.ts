@@ -95,27 +95,27 @@ export class CopyPropertiesFromModal extends Modal {
 
         contentEl.createEl("h2", { text: "Copy properties from…" });
 
-        const metaEl = contentEl.createDiv({ cls: "copy-properties-meta" });
-        metaEl.createSpan({ cls: "copy-properties-source-label", text: this.sourceName });
-        metaEl.createSpan({ cls: "copy-properties-arrow", text: " → " });
-        metaEl.createSpan({ cls: "copy-properties-target-label", text: this.targetName });
+        const metaEl = contentEl.createDiv({ cls: "tnw-copy-properties-meta" });
+        metaEl.createSpan({ cls: "tnw-copy-properties-source-label", text: this.sourceName });
+        metaEl.createSpan({ cls: "tnw-copy-properties-arrow", text: " → " });
+        metaEl.createSpan({ cls: "tnw-copy-properties-target-label", text: this.targetName });
 
         // Legend
-        const legendEl = contentEl.createEl("p", { cls: "copy-properties-legend" });
+        const legendEl = contentEl.createEl("p", { cls: "tnw-copy-properties-legend" });
         legendEl.createSpan({ text: "Checked properties will be copied. " });
         const overwriteSpan = legendEl.createSpan({
-            cls: "copy-properties-overwrite-badge copy-properties-overwrite-badge--inline",
+            cls: "tnw-copy-properties-overwrite-badge tnw-copy-properties-overwrite-badge--inline",
             text: "overwrite",
         });
         overwriteSpan.setAttr("title", "This property already exists in the target note type");
         legendEl.createSpan({ text: " properties already exist in the target and are unchecked by default — check to replace them." });
 
-        this.propertyListEl = contentEl.createDiv({ cls: "clone-property-list" });
+        this.propertyListEl = contentEl.createDiv({ cls: "tnw-clone-property-list" });
         this.renderPropertyRows(this.propertyListEl);
 
         // Error message
         this.errorEl = contentEl.createEl("p", {
-            cls: "clone-name-error is-hidden",
+            cls: "tnw-clone-name-error is-hidden",
             text: "",
         });
 
@@ -163,7 +163,7 @@ export class CopyPropertiesFromModal extends Modal {
             const entry = this.entries[i];
 
             const rowEl = container.createDiv({
-                cls: "mapping-row clone-property-row",
+                cls: "tnw-mapping-row tnw-clone-property-row",
             });
             rowEl.setAttr("draggable", "true");
             rowEl.setAttr(
@@ -173,7 +173,7 @@ export class CopyPropertiesFromModal extends Modal {
 
             // ── Drag handle ──────────────────────────────────────────────────
             const handle = rowEl.createSpan({
-                cls: "mapping-drag-handle",
+                cls: "tnw-mapping-drag-handle",
                 text: "⠿",
             });
             handle.setAttr("title", "Drag to reorder");
@@ -185,36 +185,36 @@ export class CopyPropertiesFromModal extends Modal {
 
             rowEl.addEventListener("dragstart", (e: DragEvent) => {
                 dragSourceIndex = i;
-                rowEl.addClass("mapping-row--dragging");
+                rowEl.addClass("tnw-mapping-row--dragging");
                 e.dataTransfer?.setDragImage(rowEl, 0, 0);
                 if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
             });
 
             rowEl.addEventListener("dragend", () => {
-                rowEl.removeClass("mapping-row--dragging");
+                rowEl.removeClass("tnw-mapping-row--dragging");
                 container
-                    .querySelectorAll(".mapping-row--drag-over")
-                    .forEach((el) => el.removeClass("mapping-row--drag-over"));
+                    .querySelectorAll(".tnw-mapping-row--drag-over")
+                    .forEach((el) => el.removeClass("tnw-mapping-row--drag-over"));
             });
 
             rowEl.addEventListener("dragover", (e: DragEvent) => {
                 e.preventDefault();
                 if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
                 container
-                    .querySelectorAll(".mapping-row--drag-over")
-                    .forEach((el) => el.removeClass("mapping-row--drag-over"));
+                    .querySelectorAll(".tnw-mapping-row--drag-over")
+                    .forEach((el) => el.removeClass("tnw-mapping-row--drag-over"));
                 if (dragSourceIndex !== i) {
-                    rowEl.addClass("mapping-row--drag-over");
+                    rowEl.addClass("tnw-mapping-row--drag-over");
                 }
             });
 
             rowEl.addEventListener("dragleave", () => {
-                rowEl.removeClass("mapping-row--drag-over");
+                rowEl.removeClass("tnw-mapping-row--drag-over");
             });
 
             rowEl.addEventListener("drop", (e: DragEvent) => {
                 e.preventDefault();
-                rowEl.removeClass("mapping-row--drag-over");
+                rowEl.removeClass("tnw-mapping-row--drag-over");
                 if (dragSourceIndex === -1 || dragSourceIndex === i) return;
                 const [moved] = this.entries.splice(dragSourceIndex, 1);
                 this.entries.splice(i, 0, moved);
@@ -223,10 +223,10 @@ export class CopyPropertiesFromModal extends Modal {
             });
 
             // ── ↑ / ↓ reorder buttons ────────────────────────────────────────
-            const reorderGroup = rowEl.createDiv({ cls: "mapping-reorder-group" });
+            const reorderGroup = rowEl.createDiv({ cls: "tnw-mapping-reorder-group" });
 
             const upBtn = reorderGroup.createEl("button", {
-                cls: "mapping-reorder-btn",
+                cls: "tnw-mapping-reorder-btn",
                 text: "↑",
             });
             upBtn.setAttr("aria-label", "Move property up");
@@ -240,7 +240,7 @@ export class CopyPropertiesFromModal extends Modal {
             });
 
             const downBtn = reorderGroup.createEl("button", {
-                cls: "mapping-reorder-btn",
+                cls: "tnw-mapping-reorder-btn",
                 text: "↓",
             });
             downBtn.setAttr("aria-label", "Move property down");
@@ -255,7 +255,7 @@ export class CopyPropertiesFromModal extends Modal {
 
             // ── Checkbox ─────────────────────────────────────────────────────
             const checkbox = rowEl.createEl("input", {
-                cls: "clone-property-checkbox",
+                cls: "tnw-clone-property-checkbox",
             });
             checkbox.type = "checkbox";
             checkbox.checked = entry.included;
@@ -265,21 +265,21 @@ export class CopyPropertiesFromModal extends Modal {
                 this.entries[i].included = checkbox.checked;
                 nameInput.disabled = !checkbox.checked;
                 if (!checkbox.checked) {
-                    nameInput.addClass("clone-property-name-input--disabled");
+                    nameInput.addClass("tnw-clone-property-name-input--disabled");
                 } else {
-                    nameInput.removeClass("clone-property-name-input--disabled");
+                    nameInput.removeClass("tnw-clone-property-name-input--disabled");
                 }
             });
 
             // ── Name input ───────────────────────────────────────────────────
             const nameInput = rowEl.createEl("input", {
-                cls: "clone-property-name-input",
+                cls: "tnw-clone-property-name-input",
             });
             nameInput.type = "text";
             nameInput.value = entry.displayName;
             nameInput.placeholder = entry.sourceName;
             nameInput.disabled = !entry.included;
-            if (!entry.included) nameInput.addClass("clone-property-name-input--disabled");
+            if (!entry.included) nameInput.addClass("tnw-clone-property-name-input--disabled");
             nameInput.setAttr("aria-label", `Rename property (source: ${entry.sourceName})`);
 
             nameInput.addEventListener("input", () => {
@@ -296,14 +296,14 @@ export class CopyPropertiesFromModal extends Modal {
 
             // ── Property type badge ───────────────────────────────────────────────────
             rowEl.createSpan({
-                cls: "clone-property-type-badge",
+                cls: "tnw-clone-property-type-badge",
                 text: entry.type,
             });
 
             // ── Overwrite badge (only for properties already in target) ───────────
             if (entry.existsInTarget) {
                 const badge = rowEl.createSpan({
-                    cls: "copy-properties-overwrite-badge",
+                    cls: "tnw-copy-properties-overwrite-badge",
                     text: "overwrite",
                 });
                 badge.setAttr("title", "This property already exists in the target note type. Check to replace its definition.");

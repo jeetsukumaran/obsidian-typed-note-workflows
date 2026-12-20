@@ -117,7 +117,7 @@ export class BulkDesignateNoteTypeModal extends Modal {
                         this.options.cleanMode = v as "standard" | "strict";
                     })
             );
-        cleanModeRow.settingEl.setCssProps({ "padding-left": "2em" });
+        cleanModeRow.settingEl.addClass("tnw-nested-setting");
         cleanModeRow.settingEl.toggle(this.options.runClean);
 
         let sortModeRow: Setting;
@@ -144,7 +144,7 @@ export class BulkDesignateNoteTypeModal extends Modal {
                         this.options.sortMode = v as "schema" | "alphabetical";
                     })
             );
-        sortModeRow.settingEl.setCssProps({ "padding-left": "2em" });
+        sortModeRow.settingEl.addClass("tnw-nested-setting");
         sortModeRow.settingEl.toggle(this.options.runSort);
 
         let renameRow: Setting;

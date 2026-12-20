@@ -249,3 +249,12 @@ test("the settings subpage edits, reorders, removes and persists both template s
     await until(() => env.saved.creationTemplateMappings.length === 1);
     assert.equal(env.saved.creationTemplateMappings[0][0], "^project$");
 });
+
+for (const tag of ["include", "render", "layout"]) {
+    test(`creation templates cannot load external content using ${tag}`, async () => {
+        const env = await host([[".*", inline(`{% ${tag} 'https://example.invalid/partial' %}`)]]);
+        await assert.rejects(create(env), /template|file|lookup/i);
+        assert.deepEqual(env.created, []);
+        assert.deepEqual(env.folders, []);
+    });
+}

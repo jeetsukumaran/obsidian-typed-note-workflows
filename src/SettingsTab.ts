@@ -1,12 +1,13 @@
 import { App, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import TypedNoteWorkflowsPlugin from "./main";
-import { DEFAULT_SETTINGS, NoteCreationTemplate } from "./types";
+import { DEFAULT_SETTINGS } from "./types";
 import { FIELD_TYPES } from "./schema/fieldTypes";
 
 // ─── Shared template syntax description ───────────────────────────────────────
 
 const TEMPLATE_SYNTAX = [
     "Templates use LiquidJS syntax (liquidjs.com). Properties are available as variables.",
+    "File-loading tags (include, render, layout) are unavailable.",
     "{{ NOTETYPE }} inserts the current note type, regardless of the configured property name.",
     "",
     "  {{ property }}                                      → insert property value",
@@ -53,7 +54,6 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                         .addDropdown(dropdown => dropdown
                             .addOption("auto", "Automatic")
                             .addOption("fileclass", "Fileclass")
-                            // eslint-disable-next-line obsidianmd/ui/sentence-case -- Published plugin name.
                             .addOption("metadata-menu", "Metadata Menu")
                             .addOption("standalone", "Standalone")
                             .setValue(this.plugin.settings.schemaSource)
@@ -431,8 +431,8 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                     setting.settingEl.addClass("tnw-settings-editor");
                     const help = setting.descEl.createEl("details");
                     help.createEl("summary", { text: "Template syntax and examples" });
-                    help.createEl("div", { text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
-                    setting.controlEl.addClass("path-mappings");
+                    help.createDiv({ text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
+                    setting.controlEl.addClass("tnw-path-mappings");
                     this.renderPathMappings(setting.controlEl);
                 },
             },
@@ -446,8 +446,8 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                     setting.settingEl.addClass("tnw-settings-editor");
                     const help = setting.descEl.createEl("details");
                     help.createEl("summary", { text: "Template syntax and examples" });
-                    help.createEl("div", { text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
-                    setting.controlEl.addClass("filename-mappings");
+                    help.createDiv({ text: TEMPLATE_SYNTAX, cls: "tnw-code-hint" });
+                    setting.controlEl.addClass("tnw-filename-mappings");
                     this.renderFilenameMappings(setting.controlEl);
                 },
             },
@@ -464,7 +464,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 setting.settingEl.addClass("tnw-settings-editor");
                 const help = setting.descEl.createEl("details");
                 help.createEl("summary", { text: "Template variables and examples" });
-                help.createEl("div", { cls: "tnw-code-hint", text: [
+                help.createDiv({ cls: "tnw-code-hint", text: [
                     TEMPLATE_SYNTAX,
                     "",
                     "{{ NOTETYPE }} → selected note type, regardless of the configured property name",
@@ -529,12 +529,12 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
         for (let i = 0; i < mappings.length; i++) {
             const [pattern, template] = mappings[i];
 
-            const rowEl = container.createDiv({ cls: `mapping-row ${rowCls}` });
+            const rowEl = container.createDiv({ cls: `tnw-mapping-row ${rowCls}` });
             rowEl.setAttr("draggable", "true");
             rowEl.setAttr("aria-label", `Mapping ${i + 1} of ${mappings.length}`);
 
             // ── Drag handle ──────────────────────────────────────────────────
-            const handle = rowEl.createSpan({ cls: "mapping-drag-handle", text: "⠿" });
+            const handle = rowEl.createSpan({ cls: "tnw-mapping-drag-handle", text: "⠿" });
             handle.setAttr("aria-hidden", "true");
             handle.setAttr("title", "Drag to reorder");
 
@@ -546,16 +546,16 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
 
             rowEl.addEventListener("dragstart", (e: DragEvent) => {
                 dragSourceIndex = i;
-                rowEl.addClass("mapping-row--dragging");
+                rowEl.addClass("tnw-mapping-row--dragging");
                 e.dataTransfer?.setDragImage(rowEl, 0, 0);
                 if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
             });
 
             rowEl.addEventListener("dragend", () => {
-                rowEl.removeClass("mapping-row--dragging");
+                rowEl.removeClass("tnw-mapping-row--dragging");
                 container
-                    .querySelectorAll(".mapping-row--drag-over")
-                    .forEach((el) => el.removeClass("mapping-row--drag-over"));
+                    .querySelectorAll(".tnw-mapping-row--drag-over")
+                    .forEach((el) => el.removeClass("tnw-mapping-row--drag-over"));
             });
 
             rowEl.addEventListener("dragover", (e: DragEvent) => {
@@ -563,20 +563,20 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
                 // Highlight the row the user is hovering over.
                 container
-                    .querySelectorAll(".mapping-row--drag-over")
-                    .forEach((el) => el.removeClass("mapping-row--drag-over"));
+                    .querySelectorAll(".tnw-mapping-row--drag-over")
+                    .forEach((el) => el.removeClass("tnw-mapping-row--drag-over"));
                 if (dragSourceIndex !== i) {
-                    rowEl.addClass("mapping-row--drag-over");
+                    rowEl.addClass("tnw-mapping-row--drag-over");
                 }
             });
 
             rowEl.addEventListener("dragleave", () => {
-                rowEl.removeClass("mapping-row--drag-over");
+                rowEl.removeClass("tnw-mapping-row--drag-over");
             });
 
             rowEl.addEventListener("drop", (e: DragEvent) => {
                 e.preventDefault();
-                rowEl.removeClass("mapping-row--drag-over");
+                rowEl.removeClass("tnw-mapping-row--drag-over");
                 if (dragSourceIndex === -1 || dragSourceIndex === i) return;
 
                 // Reorder: remove the dragged item and insert it at the drop position.
@@ -587,10 +587,10 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             });
 
             // ── Move up / Move down buttons ──────────────────────────────────
-            const reorderGroup = rowEl.createDiv({ cls: "mapping-reorder-group" });
+            const reorderGroup = rowEl.createDiv({ cls: "tnw-mapping-reorder-group" });
 
             const upBtn = reorderGroup.createEl("button", {
-                cls: "mapping-reorder-btn",
+                cls: "tnw-mapping-reorder-btn",
                 text: "↑",
             });
             upBtn.setAttr("aria-label", "Move up");
@@ -603,7 +603,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
             });
 
             const downBtn = reorderGroup.createEl("button", {
-                cls: "mapping-reorder-btn",
+                cls: "tnw-mapping-reorder-btn",
                 text: "↓",
             });
             downBtn.setAttr("aria-label", "Move down");
@@ -627,7 +627,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                 void this.plugin.saveSettings();
             });
 
-            rowEl.createSpan({ text: "→", cls: "mapping-arrow" });
+            rowEl.createSpan({ text: "→", cls: "tnw-mapping-arrow" });
 
             // ── Template input ───────────────────────────────────────────────
             renderTemplate(rowEl, template, value => {
@@ -637,7 +637,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
 
             // ── Remove button ────────────────────────────────────────────────
             const removeBtn = rowEl.createEl("button", {
-                cls: "mapping-remove-btn",
+                cls: "tnw-mapping-remove-btn",
                 text: "✕",
             });
             removeBtn.setAttr("aria-label", "Remove mapping");
@@ -650,7 +650,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
 
         // ── Add row ──────────────────────────────────────────────────────────
         const addBtn = container.createEl("button", {
-            cls: "mapping-add-btn",
+            cls: "tnw-mapping-add-btn",
             text: "Add mapping",
         });
         addBtn.addEventListener("click", () => {
@@ -763,7 +763,7 @@ export class TypedNoteWorkflowsSettingTab extends PluginSettingTab {
                     });
                 };
                 source.addEventListener("change", () => {
-                    template = { ...template, source: source.value as NoteCreationTemplate["source"] };
+                    template = { ...template, source: source.value };
                     update(template);
                     renderValue();
                 });

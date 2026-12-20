@@ -24,7 +24,7 @@ async function open(env) {
 test("Create Base uses the Bases defaults and generates a schema-aware table", async () => {
     const env = await host();
     const { modal, completion } = await open(env);
-    assert.equal(modal.contentEl.children[0].text, "Create typed note Base");
+    assert.equal(modal.contentEl.children[0].text, "Create typed note base");
     assert.equal(control(modal, "Base directory").value, "Bases/");
     assert.equal(control(modal, "Base filename").value, "project.base");
     click(modal, "Create");
@@ -99,4 +99,38 @@ test("cancelling Base creation writes nothing", async () => {
     await completion;
     assert.deepEqual(env.created, []);
     assert.deepEqual(env.folders, []);
+});
+
+for (const concurrentEdit of [false, true]) {
+    test(`Base replacement ${concurrentEdit ? "preserves concurrent edits" : "uses an atomic write"}`, async () => {
+        const files = { "Bases/project.base": "views: []\n" };
+        const env = await host({ extraFiles: files });
+        const { modal, completion } = await open(env);
+        click(modal, "Create");
+        for (let attempt = 0; attempt < 1000 && env.modals.length < 2; attempt++) {
+            await new Promise(resolve => setImmediate(resolve));
+        }
+        assert.equal(env.modals.length, 2);
+        if (concurrentEdit) files["Bases/project.base"] = "# another edit\nviews: []\n";
+        click(env.modals[1], "Replace");
+        await completion;
+        assert.equal(env.created.length, 0);
+        if (concurrentEdit) {
+            assert.equal(files["Bases/project.base"], "# another edit\nviews: []\n");
+            assert.match(env.notices.at(-1), /changed while confirming replacement/);
+        } else {
+            assert.equal(yaml.load(files["Bases/project.base"]).filters, 'note["fileClass"] == "project"');
+            assert.match(env.notices.at(-1), /^Replaced Base:/);
+        }
+    });
+}
+
+test("Base destination rejects traversal before writing", async () => {
+    const env = await host({ settings: { baseDir: "../outside" } });
+    const { modal, completion } = await open(env);
+    click(modal, "Create");
+    await completion;
+    assert.equal(env.created.length, 0);
+    assert.equal(env.folders.length, 0);
+    assert.match(env.notices.at(-1), /vault-relative path/);
 });

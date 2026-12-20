@@ -65,13 +65,13 @@
 
 /* ── Path and filename mapping lists ─────────────────────────────────────── */
 
-.path-mappings,
-.filename-mappings {
+.tnw-path-mappings,
+.tnw-filename-mappings {
     margin-top: 1em;
 }
 
 /* Each mapping row */
-.mapping-row {
+.tnw-mapping-row {
     display: flex;
     gap: 6px;
     margin-bottom: 6px;
@@ -85,19 +85,19 @@
 }
 
 /* Drag-over highlight */
-.mapping-row--drag-over {
+.tnw-mapping-row--drag-over {
     border-color: var(--interactive-accent);
     background: var(--background-modifier-hover);
 }
 
 /* Row being dragged */
-.mapping-row--dragging {
+.tnw-mapping-row--dragging {
     opacity: 0.45;
 }
 
 /* ── Drag handle ─────────────────────────────────────────────────────────── */
 
-.mapping-drag-handle {
+.tnw-mapping-drag-handle {
     cursor: grab;
     color: var(--text-faint);
     font-size: 1.1em;
@@ -106,24 +106,24 @@
     flex-shrink: 0;
 }
 
-.mapping-drag-handle:hover {
+.tnw-mapping-drag-handle:hover {
     color: var(--text-muted);
 }
 
-.mapping-drag-handle:active {
+.tnw-mapping-drag-handle:active {
     cursor: grabbing;
 }
 
 /* ── Up / Down reorder buttons ───────────────────────────────────────────── */
 
-.mapping-reorder-group {
+.tnw-mapping-reorder-group {
     display: flex;
     flex-direction: column;
     gap: 2px;
     flex-shrink: 0;
 }
 
-.mapping-reorder-btn {
+.tnw-mapping-reorder-btn {
     padding: 1px 5px;
     border: 1px solid var(--background-modifier-border);
     border-radius: 3px;
@@ -134,19 +134,19 @@
     line-height: 1.2;
 }
 
-.mapping-reorder-btn:hover:not([disabled]) {
+.tnw-mapping-reorder-btn:hover:not([disabled]) {
     background: var(--background-modifier-hover);
     color: var(--text-normal);
 }
 
-.mapping-reorder-btn[disabled] {
+.tnw-mapping-reorder-btn[disabled] {
     opacity: 0.3;
     cursor: default;
 }
 
 /* ── Pattern / template text inputs ─────────────────────────────────────── */
 
-.mapping-row input[type="text"] {
+.tnw-mapping-row input[type="text"] {
     flex: 1;
     padding: 5px 10px;
     border: 1px solid var(--background-modifier-border);
@@ -158,7 +158,7 @@
 
 /* ── Arrow separator ─────────────────────────────────────────────────────── */
 
-.mapping-arrow {
+.tnw-mapping-arrow {
     color: var(--text-faint);
     flex-shrink: 0;
     padding: 0 2px;
@@ -166,7 +166,7 @@
 
 /* ── Remove button ───────────────────────────────────────────────────────── */
 
-.mapping-remove-btn {
+.tnw-mapping-remove-btn {
     padding: 4px 8px;
     border: none;
     border-radius: 4px;
@@ -176,13 +176,13 @@
     flex-shrink: 0;
 }
 
-.mapping-remove-btn:hover {
+.tnw-mapping-remove-btn:hover {
     background: var(--background-modifier-error-hover);
 }
 
 /* ── Add mapping button ──────────────────────────────────────────────────── */
 
-.mapping-add-btn {
+.tnw-mapping-add-btn {
     margin-top: 6px;
     padding: 5px 12px;
     border: 1px solid var(--background-modifier-border);
@@ -192,7 +192,7 @@
     cursor: pointer;
 }
 
-.mapping-add-btn:hover {
+.tnw-mapping-add-btn:hover {
     background: var(--background-modifier-hover);
 }
 
@@ -237,21 +237,21 @@
 
 /* ── Clone note type Modal ─────────────────────────────────────────────── */
 
-.clone-note-type-modal .clone-source-label {
+.tnw-clone-note-type-modal .tnw-clone-source-label {
     color: var(--text-muted);
     font-size: 0.85em;
     margin-top: -0.5em;
     margin-bottom: 1em;
 }
 
-.clone-note-type-modal .clone-property-hint {
+.tnw-clone-note-type-modal .tnw-clone-property-hint {
     color: var(--text-muted);
     font-size: 0.85em;
     margin-bottom: 0.5em;
 }
 
 /* Error message below the name input */
-.clone-name-error {
+.tnw-clone-name-error {
     color: var(--text-error);
     font-size: 0.85em;
     margin-top: -0.25em;
@@ -260,20 +260,20 @@
 }
 
 /* Scrollable property list */
-.clone-property-list {
+.tnw-clone-property-list {
     max-height: 380px;
     overflow-y: auto;
     margin-bottom: 1em;
     padding-right: 4px;
 }
 
-/* Each property row — extends the shared mapping-row style */
-.clone-property-row {
+/* Each property row — extends the shared tnw-mapping-row style */
+.tnw-clone-property-row {
     gap: 8px;
 }
 
 /* Checkbox */
-.clone-property-checkbox {
+.tnw-clone-property-checkbox {
     flex-shrink: 0;
     width: 16px;
     height: 16px;
@@ -282,7 +282,7 @@
 }
 
 /* Rename input — grows to fill available space */
-.clone-property-name-input {
+.tnw-clone-property-name-input {
     flex: 1 1 0;
     min-width: 80px;
     background: var(--background-primary);
@@ -294,13 +294,13 @@
     transition: opacity 150ms ease;
 }
 
-.clone-property-name-input:focus {
+.tnw-clone-property-name-input:focus {
     outline: none;
     border-color: var(--interactive-accent);
 }
 
 /* Property type badge */
-.clone-property-type-badge {
+.tnw-clone-property-type-badge {
     flex-shrink: 0;
     font-size: 0.72em;
     color: var(--text-faint);
@@ -312,20 +312,20 @@
 }
 
 /* Hidden utility */
-.clone-name-error.is-hidden,
+.tnw-clone-name-error.is-hidden,
 .tnw-hidden {
     display: none;
 }
 
 /* Disabled state for unchecked property name inputs */
-.clone-property-name-input--disabled {
+.tnw-clone-property-name-input--disabled {
     opacity: 0.4;
 }
 
 /* ── Copy Properties From Modal ──────────────────────────────────────────────── */
 
 /* Source → target header line */
-.copy-properties-meta {
+.tnw-copy-properties-meta {
     display: flex;
     align-items: center;
     gap: 0.35em;
@@ -334,29 +334,29 @@
     font-size: 0.9em;
 }
 
-.copy-properties-source-label {
+.tnw-copy-properties-source-label {
     color: var(--text-accent);
     font-weight: 500;
 }
 
-.copy-properties-arrow {
+.tnw-copy-properties-arrow {
     color: var(--text-faint);
 }
 
-.copy-properties-target-label {
+.tnw-copy-properties-target-label {
     color: var(--text-accent);
     font-weight: 500;
 }
 
 /* Legend paragraph */
-.copy-properties-legend {
+.tnw-copy-properties-legend {
     color: var(--text-muted);
     font-size: 0.83em;
     margin-bottom: 0.6em;
 }
 
 /* "overwrite" badge — appears on rows for properties already in the target */
-.copy-properties-overwrite-badge {
+.tnw-copy-properties-overwrite-badge {
     flex-shrink: 0;
     font-size: 0.72em;
     color: var(--text-on-accent);
@@ -368,7 +368,7 @@
 }
 
 /* Inline variant used in the legend */
-.copy-properties-overwrite-badge--inline {
+.tnw-copy-properties-overwrite-badge--inline {
     display: inline;
     vertical-align: middle;
 }
@@ -535,4 +535,9 @@
         max-width: 100%;
         flex-wrap: wrap;
     }
+}
+
+/* Options subordinate to the preceding operation toggle. */
+.tnw-nested-setting {
+    padding-inline-start: 2em;
 }

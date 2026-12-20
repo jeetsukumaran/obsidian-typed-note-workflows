@@ -105,6 +105,12 @@ export async function designationHost({
                 if (failure === "read") throw new Error("Read failed");
                 return rawContent ?? `---\n${JSON.stringify(current, null, 2)}\n---\n${body}`;
             },
+            async process(target, transform) {
+                const content = await this.read(target);
+                const updated = transform(content);
+                extraFiles[target.path] = updated;
+                return updated;
+            },
             async create(path, content) {
                 if (failure === "create") throw new Error("Create failed");
                 if (existing.has(path)) throw new Error("File exists");
@@ -170,6 +176,7 @@ export async function designationHost({
         addOption(key, label) { this.options.set(key, label); return this; }
         setButtonText(value) { this.text = value; return this; }
         setCta() { return this; }
+        setDestructive() { return this; }
         setIcon(value) { this.icon = value; return this; }
         setTooltip(value) { this.tooltip = value; return this; }
         setDisabled(value) { this.disabled = value; return this; }

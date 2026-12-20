@@ -147,7 +147,8 @@ export function formatYamlValue(value: unknown): string {
     if (typeof value === "object") {
         return JSON.stringify(value);
     }
-    return String(value as string | number | boolean | bigint | symbol);
+    if (typeof value === "bigint" || typeof value === "symbol") return String(value);
+    return "";
 }
 
 /**

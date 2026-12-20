@@ -1,7 +1,7 @@
-import { App, Modal, Notice, Setting, TFile } from "obsidian";
+import { App, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
 import { TypedNoteWorkflowsSettings, PropertyDefinition, BaseTimestampProperty } from "../types";
 import { NoteTypeService } from "../services/NoteTypeService";
-import { ensureFolderExists, expandTemplate } from "../utils/pathUtils";
+import { ensureFolderExists, expandTemplate, validateNewVaultFilePath } from "../utils/pathUtils";
 import { openFile } from "../utils/helpers";
 
 // ─── String helpers ────────────────────────────────────────────────────────────
@@ -166,12 +166,12 @@ class CreateBaseModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.createEl("h3", { text: "Create typed note Base" });
+        contentEl.createEl("h3", { text: "Create typed note base" });
 
         // ── Note type selector ──────────────────────────────────────────────────
         new Setting(contentEl)
             .setName("Note type")
-            .setDesc("The note type this Base will query.")
+            .setDesc("The note type this base will query.")
             .addDropdown((dd) => {
                 for (const t of this.noteTypeNames) dd.addOption(t, t);
                 dd.setValue(this.options.selectedNoteType);
@@ -266,7 +266,7 @@ class CreateBaseModal extends Modal {
     ): void {
         new Setting(container)
             .setName(label)
-            .setDesc("Display name used as the column header in the Base.")
+            .setDesc("Display name used as the column header in the base.")
             .addToggle((toggle) =>
                 toggle
                     .setValue(this.options[key].enabled)
@@ -357,7 +357,7 @@ class CollisionModal extends Modal {
             .addButton((btn) =>
                 btn
                     .setButtonText("Replace")
-                    .setWarning()
+                    .setDestructive()
                     .onClick(() => this.resolve({ action: "replace" }))
             )
             .addButton((btn) =>
@@ -414,15 +414,15 @@ async function resolvePathWithCollision(
     app: App,
     dir: string,
     filename: string
-): Promise<{ fullPath: string; replace: boolean } | null> {
+): Promise<{ fullPath: string; existing?: { file: TFile; content: string } } | null> {
     let currentFilename = filename;
 
     while (true) {
-        const fullPath = dir ? `${dir}/${currentFilename}` : currentFilename;
-
-        if (!app.vault.getAbstractFileByPath(fullPath)) {
-            return { fullPath, replace: false };
-        }
+        const candidatePath = normalizePath(dir ? `${dir}/${currentFilename}` : currentFilename);
+        const existing = app.vault.getAbstractFileByPath(candidatePath);
+        const fullPath = validateNewVaultFilePath(app, dir, currentFilename, existing instanceof TFile);
+        if (!(existing instanceof TFile)) return { fullPath };
+        const content = await app.vault.read(existing);
 
         const modal = new CollisionModal(app, fullPath);
         const result = await modal.openAndGetValue();
@@ -430,7 +430,7 @@ async function resolvePathWithCollision(
         if (result.action === "cancel") return null;
 
         if (result.action === "replace") {
-            return { fullPath, replace: true };
+            return { fullPath, existing: { file: existing, content } };
         }
 
         // rename — normalise extension and loop back to check the new name
@@ -443,7 +443,7 @@ async function resolvePathWithCollision(
 // ─── Command entry point ───────────────────────────────────────────────────────
 
 /**
- * "Create typed note Base" command.
+ * "Create typed note base" command.
  *
  * Flow:
  *  1. Show note type suggester → user picks a note type
@@ -497,7 +497,7 @@ export async function createTypedNoteBase(
         const resolved = await resolvePathWithCollision(app, dir, filename);
         if (!resolved) return;
 
-        const { fullPath, replace } = resolved;
+        const { fullPath, existing } = resolved;
 
         // Use the same inherited root properties and order as property operations.
         const orderedProperties = (await noteTypeService.getNoteTypePropertyInfo(opts.selectedNoteType))?.properties ?? [];
@@ -514,21 +514,21 @@ export async function createTypedNoteBase(
         );
 
         // 8. Ensure folder exists, write file (replace or create), and open
-        await ensureFolderExists(app, dir);
         let file: TFile;
-        if (replace) {
-            const existing = app.vault.getAbstractFileByPath(fullPath);
-            if (existing instanceof TFile) {
-                await app.vault.modify(existing, content);
-                file = existing;
-            } else {
-                file = await app.vault.create(fullPath, content);
-            }
+        if (existing) {
+            await app.vault.process(existing.file, current => {
+                if (existing.file.path !== fullPath || app.vault.getAbstractFileByPath(fullPath) !== existing.file || current !== existing.content) {
+                    throw new Error("The base changed while confirming replacement. Run the command again.");
+                }
+                return content;
+            });
+            file = existing.file;
         } else {
+            await ensureFolderExists(app, fullPath.slice(0, Math.max(0, fullPath.lastIndexOf("/"))));
             file = await app.vault.create(fullPath, content);
         }
         await openFile(app, file);
-        new Notice(`${replace ? "Replaced" : "Created"} Base: ${fullPath}`);
+        new Notice(`${existing ? "Replaced" : "Created"} Base: ${fullPath}`);
     } catch (error) {
         console.error("Typed Note Workflows: Error creating Base", error);
         new Notice(`Error creating Base: ${error instanceof Error ? error.message : String(error)}`);

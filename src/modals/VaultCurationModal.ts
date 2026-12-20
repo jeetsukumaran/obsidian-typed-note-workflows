@@ -118,7 +118,7 @@ export class VaultCurationModal extends Modal {
                         this.options.sortMode = v as "schema" | "alphabetical";
                     })
             );
-        sortModeRow.settingEl.setCssProps({ "padding-left": "2em" });
+        sortModeRow.settingEl.addClass("tnw-nested-setting");
         sortModeRow.settingEl.toggle(this.options.runSort);
 
         // Reshelve

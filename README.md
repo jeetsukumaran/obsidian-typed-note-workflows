@@ -110,6 +110,18 @@ The directory above assumes the default `.obsidian` configuration directory.
 
 ---
 
+## Data and privacy
+
+Typed Note Workflows operates on files inside the current vault and saves its
+configuration using Obsidian's plugin storage. It does not make network requests,
+collect telemetry, or read files outside the vault. Fileclass and Metadata Menu
+integrations read the enabled plugin's local API and settings. They are optional
+and are never installed automatically.
+
+Property edits use Obsidian's `processFrontMatter` API. Obsidian may reformat YAML
+and remove YAML comments while preserving the note body. Preview bulk changes
+before applying them.
+
 ## Note type definitions
 
 The plugin reads note type schemas from a folder of Markdown notes. Each definition's **filename** is its note type name — `article.md` defines the `article` note type, `project.md` defines the `project` note type, and so on. The definition's **properties** contain the schema in the fileClass format shared by Fileclass and Metadata Menu. This format uses the key `fields` for property definitions:
@@ -831,7 +843,7 @@ used by this example.
 | `^book$` | `{{ date }}--{{ author \| default: "unknown" }}--{{ title }}` | `20240315T0930--Borges--Labyrinths` |
 | `^log$` | `{{ date }}` | `20240315T0930` |
 
-The full [LiquidJS template syntax](https://liquidjs.com/tutorials/intro-to-liquid.html) is available:
+[LiquidJS expressions, filters, and control flow](https://liquidjs.com/tutorials/intro-to-liquid.html) are available:
 
 ```
 {{ property }}                                        — property value
@@ -842,6 +854,10 @@ The full [LiquidJS template syntax](https://liquidjs.com/tutorials/intro-to-liqu
 ```
 
 The default maps every note type to `{{ date }}--{{ title }}`.
+
+Templates cannot load partials or layouts: `{% include %}`, `{% render %}`, and
+`{% layout %}` are unavailable. Use inline template text or select a Markdown
+template note through the creation-template settings.
 
 ### Note creation templates
 
@@ -953,3 +969,8 @@ interactive form, the error leaves entered values available for retry.
 ## Acknowledgements
 
 Typed Note Workflows supports the fileClass schema format maintained by mdelobelle in [Fileclass](https://github.com/mdelobelle/fileclass) and [Metadata Menu](https://github.com/mdelobelle/metadatamenu), and uses [LiquidJS](https://liquidjs.com) for path, filename, Base, and note creation templates.
+
+## License
+
+[MIT](LICENSE). The release bundle includes the MIT license notices for LiquidJS
+and obsidian-bases-adapter.

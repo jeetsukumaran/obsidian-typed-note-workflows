@@ -21,6 +21,8 @@ const DATE_PREFIX_REGEX = /^(\d{8}T\d{4})--/;
 const liquidEngine = new Liquid({
     strictVariables: false,
     strictFilters: false,
+    // Templates are supplied by the plugin. Disable filesystem and URL loading.
+    templates: {},
 });
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -59,7 +61,8 @@ export type TemplateContext = Record<string, unknown>;
 /**
  * Expand a LiquidJS template string using the provided context.
  *
- * Full LiquidJS syntax is available.  Common patterns:
+ * LiquidJS expressions, filters, and control flow are available. File-loading
+ * tags (include, render, layout) are unavailable. Common patterns:
  *
  *   {{ title }}
  *   {{ role | default: "artifact" }}

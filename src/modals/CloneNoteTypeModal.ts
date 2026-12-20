@@ -91,12 +91,12 @@ export class CloneNoteTypeModal extends Modal {
     onOpen(): void {
         const { contentEl } = this;
         contentEl.empty();
-        contentEl.addClass("clone-note-type-modal");
+        contentEl.addClass("tnw-clone-note-type-modal");
 
         contentEl.createEl("h2", { text: "Clone note type" });
         contentEl.createEl("p", {
             text: `Source: ${this.sourceName}`,
-            cls: "clone-source-label",
+            cls: "tnw-clone-source-label",
         });
 
         this.renderNameSection(contentEl);
@@ -162,7 +162,7 @@ export class CloneNoteTypeModal extends Modal {
 
         // Error message (hidden until there's a problem)
         this.nameErrorEl = parent.createEl("p", {
-            cls: "clone-name-error is-hidden",
+            cls: "tnw-clone-name-error is-hidden",
             text: "",
         });
 
@@ -174,10 +174,10 @@ export class CloneNoteTypeModal extends Modal {
         parent.createEl("h3", { text: "Properties" });
         parent.createEl("p", {
             text: "Uncheck to omit a property from the clone. Edit the name to rename it. Drag or use ↑/↓ to reorder.",
-            cls: "clone-property-hint",
+            cls: "tnw-clone-property-hint",
         });
 
-        this.propertyListEl = parent.createDiv({ cls: "clone-property-list" });
+        this.propertyListEl = parent.createDiv({ cls: "tnw-clone-property-list" });
         this.renderPropertyRows(this.propertyListEl);
     }
 
@@ -190,14 +190,14 @@ export class CloneNoteTypeModal extends Modal {
             const entry = this.entries[i];
 
             const rowEl = container.createDiv({
-                cls: "mapping-row clone-property-row",
+                cls: "tnw-mapping-row tnw-clone-property-row",
             });
             rowEl.setAttr("draggable", "true");
             rowEl.setAttr("aria-label", `Property ${i + 1} of ${this.entries.length}: ${entry.displayName}`);
 
             // ── Drag handle ──────────────────────────────────────────────────
             const handle = rowEl.createSpan({
-                cls: "mapping-drag-handle",
+                cls: "tnw-mapping-drag-handle",
                 text: "⠿",
             });
             handle.setAttr("title", "Drag to reorder");
@@ -209,36 +209,36 @@ export class CloneNoteTypeModal extends Modal {
 
             rowEl.addEventListener("dragstart", (e: DragEvent) => {
                 dragSourceIndex = i;
-                rowEl.addClass("mapping-row--dragging");
+                rowEl.addClass("tnw-mapping-row--dragging");
                 e.dataTransfer?.setDragImage(rowEl, 0, 0);
                 if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
             });
 
             rowEl.addEventListener("dragend", () => {
-                rowEl.removeClass("mapping-row--dragging");
+                rowEl.removeClass("tnw-mapping-row--dragging");
                 container
-                    .querySelectorAll(".mapping-row--drag-over")
-                    .forEach((el) => el.removeClass("mapping-row--drag-over"));
+                    .querySelectorAll(".tnw-mapping-row--drag-over")
+                    .forEach((el) => el.removeClass("tnw-mapping-row--drag-over"));
             });
 
             rowEl.addEventListener("dragover", (e: DragEvent) => {
                 e.preventDefault();
                 if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
                 container
-                    .querySelectorAll(".mapping-row--drag-over")
-                    .forEach((el) => el.removeClass("mapping-row--drag-over"));
+                    .querySelectorAll(".tnw-mapping-row--drag-over")
+                    .forEach((el) => el.removeClass("tnw-mapping-row--drag-over"));
                 if (dragSourceIndex !== i) {
-                    rowEl.addClass("mapping-row--drag-over");
+                    rowEl.addClass("tnw-mapping-row--drag-over");
                 }
             });
 
             rowEl.addEventListener("dragleave", () => {
-                rowEl.removeClass("mapping-row--drag-over");
+                rowEl.removeClass("tnw-mapping-row--drag-over");
             });
 
             rowEl.addEventListener("drop", (e: DragEvent) => {
                 e.preventDefault();
-                rowEl.removeClass("mapping-row--drag-over");
+                rowEl.removeClass("tnw-mapping-row--drag-over");
                 if (dragSourceIndex === -1 || dragSourceIndex === i) return;
                 const [moved] = this.entries.splice(dragSourceIndex, 1);
                 this.entries.splice(i, 0, moved);
@@ -248,10 +248,10 @@ export class CloneNoteTypeModal extends Modal {
             });
 
             // ── ↑ / ↓ reorder buttons ────────────────────────────────────────
-            const reorderGroup = rowEl.createDiv({ cls: "mapping-reorder-group" });
+            const reorderGroup = rowEl.createDiv({ cls: "tnw-mapping-reorder-group" });
 
             const upBtn = reorderGroup.createEl("button", {
-                cls: "mapping-reorder-btn",
+                cls: "tnw-mapping-reorder-btn",
                 text: "↑",
             });
             upBtn.setAttr("aria-label", "Move property up");
@@ -265,7 +265,7 @@ export class CloneNoteTypeModal extends Modal {
             });
 
             const downBtn = reorderGroup.createEl("button", {
-                cls: "mapping-reorder-btn",
+                cls: "tnw-mapping-reorder-btn",
                 text: "↓",
             });
             downBtn.setAttr("aria-label", "Move property down");
@@ -280,7 +280,7 @@ export class CloneNoteTypeModal extends Modal {
 
             // ── Checkbox ─────────────────────────────────────────────────────
             const checkbox = rowEl.createEl("input", {
-                cls: "clone-property-checkbox",
+                cls: "tnw-clone-property-checkbox",
             });
             checkbox.type = "checkbox";
             checkbox.checked = entry.included;
@@ -289,21 +289,21 @@ export class CloneNoteTypeModal extends Modal {
                 this.entries[i].included = checkbox.checked;
                 nameInput.disabled = !checkbox.checked;
                 if (!checkbox.checked) {
-                    nameInput.addClass("clone-property-name-input--disabled");
+                    nameInput.addClass("tnw-clone-property-name-input--disabled");
                 } else {
-                    nameInput.removeClass("clone-property-name-input--disabled");
+                    nameInput.removeClass("tnw-clone-property-name-input--disabled");
                 }
             });
 
             // ── Name input ───────────────────────────────────────────────────
             const nameInput = rowEl.createEl("input", {
-                cls: "clone-property-name-input",
+                cls: "tnw-clone-property-name-input",
             });
             nameInput.type = "text";
             nameInput.value = entry.displayName;
             nameInput.placeholder = entry.sourceName;
             nameInput.disabled = !entry.included;
-            if (!entry.included) nameInput.addClass("clone-property-name-input--disabled");
+            if (!entry.included) nameInput.addClass("tnw-clone-property-name-input--disabled");
             nameInput.setAttr("aria-label", `Rename property (source: ${entry.sourceName})`);
 
             nameInput.addEventListener("input", () => {
@@ -321,7 +321,7 @@ export class CloneNoteTypeModal extends Modal {
 
             // ── Property type badge ───────────────────────────────────────────────────
             rowEl.createSpan({
-                cls: "clone-property-type-badge",
+                cls: "tnw-clone-property-type-badge",
                 text: entry.type,
             });
         }

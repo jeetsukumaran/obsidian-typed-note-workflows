@@ -36,7 +36,7 @@ export class SuggesterModal<T> extends SuggestModal<T> {
     }
 
     renderSuggestion(item: T, el: HTMLElement): void {
-        el.createEl("div", { text: this.displayFn(item) });
+        el.createDiv({ text: this.displayFn(item) });
     }
 
     onChooseSuggestion(item: T, _evt: MouseEvent | KeyboardEvent): void {

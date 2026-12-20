@@ -1,6 +1,15 @@
 import esbuild from "esbuild";
-import process from "process";
-import builtins from "builtin-modules";
+import process from "node:process";
+import { builtinModules } from "node:module";
+import { readFile } from "node:fs/promises";
+
+// Preserve the license of every library included in the distributable bundle.
+const notices = await Promise.all([
+    ["Typed Note Workflows", "LICENSE"],
+    ["LiquidJS", "node_modules/liquidjs/LICENSE"],
+    ["obsidian-bases-adapter", "node_modules/obsidian-bases-adapter/LICENSE"],
+].map(async ([name, path]) => `${name}\n${await readFile(path, "utf8")}`));
+const banner = `/*!\n${notices.join("\n\n")}\n*/`;
 
 const prod = process.argv[2] === "production";
 
@@ -21,9 +30,12 @@ const context = await esbuild.context({
         "@lezer/common",
         "@lezer/highlight",
         "@lezer/lr",
-        ...builtins,
+        ...builtinModules,
+        ...builtinModules.map(name => `node:${name}`),
     ],
     format: "cjs",
+    platform: "browser",
+    banner: { js: banner },
     target: "es2020",
     logLevel: "info",
     sourcemap: prod ? false : "inline",
@@ -34,7 +46,7 @@ const context = await esbuild.context({
 
 if (prod) {
     await context.rebuild();
-    process.exit(0);
+    await context.dispose();
 } else {
     await context.watch();
 }
