@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
-import yaml from "js-yaml";
+import { parseYaml, stringifyYaml } from "./helpers/yaml.mjs";
 import { designationHost } from "./helpers/designation-host.mjs";
 
 const field = name => ({ name, id: name, type: "Input" });
-const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
+const runtime = { moment, parseYaml, stringifyYaml };
 
 for (const source of ["none", "fileclass", "metadata-menu"]) {
     for (const override of [false, true]) {
@@ -57,7 +57,7 @@ for (const mode of ["schema", "alphabetical"]) {
                 schemas: { project: { fields: [field("zeta"), field("title"), field("alpha")] } },
             });
             await env.plugin.createTypedNote({ noteType: "project", title: "Created", interactive: false });
-            const properties = yaml.load(env.created[0].content.split("---\n")[1]);
+            const properties = parseYaml(env.created[0].content.split("---\n")[1]);
             const expected = noteTypePropertyFirst
                 ? mode === "schema" ? ["kind", "zeta", "title", "alpha", "aardvark"] : ["kind", "aardvark", "alpha", "title", "zeta"]
                 : mode === "schema" ? ["zeta", "title", "alpha", "aardvark", "kind"] : ["aardvark", "alpha", "kind", "title", "zeta"];

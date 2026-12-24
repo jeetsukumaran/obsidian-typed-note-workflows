@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
-import yaml from "js-yaml";
+import { parseYaml, stringifyYaml } from "./helpers/yaml.mjs";
 import { designationHost } from "./helpers/designation-host.mjs";
 import { openFileMenu } from "./helpers/file-menu.mjs";
 
 const field = (name, type = "Input", extra = {}) => ({ name, id: name, type, ...extra });
-const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
+const runtime = { moment, parseYaml, stringifyYaml };
 const allRows = element => [...element.rows, ...element.children.flatMap(allRows)];
 const rows = modal => allRows(modal.contentEl);
 const control = (modal, name, index = 0) => rows(modal).find(row => row.name === name)?.controls[index];
 const click = (modal, label) => rows(modal).flatMap(row => row.controls).find(control => control.text === label).click();
-const frontmatter = env => yaml.load(env.created[0].content.split("---\n")[1]);
+const frontmatter = env => parseYaml(env.created[0].content.split("---\n")[1]);
 
 async function until(check) {
     for (let attempt = 0; attempt < 1000; attempt++) {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
-import yaml from "js-yaml";
+import { parseYaml, stringifyYaml } from "./helpers/yaml.mjs";
 import { designationHost } from "./helpers/designation-host.mjs";
 
-const host = options => designationHost({ source: "fileclass", runtime: { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump },
+const host = options => designationHost({ source: "fileclass", runtime: { moment, parseYaml, stringifyYaml },
     schemas: { "Classifier--Subject": { fields: [{ name: "ready", type: "Boolean" }] } },
     settings: { pathMappings: [["^Classifier--(.+)$", "Classifiers/$1"]], filenameMappings: [[".*", "{{ title }}"]] }, ...options });
 const request = { noteType: "Classifier--Subject", title: "Information theory" };
@@ -38,7 +38,7 @@ test("API creation and native creation share schema defaults, title aliases, bod
     const prepared = await integration.plugin.api.prepareNote(request);
     assert.equal((await prepared.create()).path, path);
     assert.deepEqual(integration.created, native.created);
-    assert.deepEqual(yaml.load(integration.created[0].content.split("---\n")[1]), { heading: request.title, ready: false, "content-type": request.noteType });
+    assert.deepEqual(parseYaml(integration.created[0].content.split("---\n")[1]), { heading: request.title, ready: false, "content-type": request.noteType });
     assert.match(integration.created[0].content, /# Information theory/);
 });
 
@@ -63,7 +63,7 @@ test("prepared creation retains its destination and date defaults across clock a
     const initial = new Date("2026-12-06T12:00:00Z");
     const initialTime = String(initial.getHours()).padStart(2, "0") + String(initial.getMinutes()).padStart(2, "0");
     assert.ok(prepared.path.endsWith(`${initialTime}--Information theory.md`));
-    assert.equal(yaml.load(env.created[0].content.split("---\n")[1]).created, moment(initial).format("YYYY-MM-DDTHH:mm"));
+    assert.equal(parseYaml(env.created[0].content.split("---\n")[1]).created, moment(initial).format("YYYY-MM-DDTHH:mm"));
     assert.deepEqual(env.modals, []);
 });
 

@@ -81,7 +81,8 @@ export async function expandTemplate(
     ctx: TemplateContext,
     noteType: string | null | undefined
 ): Promise<string> {
-    const result: string = await liquidEngine.parseAndRender(template, { ...ctx, NOTETYPE: noteType ?? "" });
+    const result: unknown = await liquidEngine.parseAndRender(template, { ...ctx, NOTETYPE: noteType ?? "" });
+    if (typeof result !== "string") throw new Error("The template must render to text.");
     return result;
 }
 
@@ -104,7 +105,7 @@ export async function getDestinationFolder(
     for (const [pattern, template] of pathMappings) {
         const match = noteTypeValue.match(new RegExp(pattern));
         if (match) {
-            const withGroups = template.replace(/\$(\d+)/g, (_, n) => match[parseInt(n)] || "");
+            const withGroups = template.replace(/\$(\d+)/g, (_match: string, n: string) => match[parseInt(n)] || "");
             return expandTemplate(withGroups, ctx, noteTypeValue);
         }
     }

@@ -1,6 +1,6 @@
 import { App, TFile, Notice } from "obsidian";
 import { ActiveFileWithProperties } from "../types";
-import { moment } from "obsidian";
+import { moment } from "./moment";
 
 /**
  * Get active file with its properties

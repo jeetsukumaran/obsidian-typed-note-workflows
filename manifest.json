@@ -1,7 +1,7 @@
 {
 	"id": "typed-note-workflows",
 	"name": "Typed Note Workflows",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"minAppVersion": "1.13.0",
 	"description": "Create, navigate, and organize typed notes with schema-aware note property management.",
 	"author": "Jeet Sukumaran",

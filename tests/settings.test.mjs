@@ -2,6 +2,54 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { designationHost } from "./helpers/designation-host.mjs";
 
+test("malformed saved settings cannot replace typed defaults or crash plugin startup", async () => {
+    const env = await designationHost({ settings: {
+        schemaSource: "unknown", propertyNames: { title: 17 }, wrapAround: "false", maxTitleLength: -1,
+        defaultFieldDefinitions: [null, { name: "summary", type: "Input" }, { name: 5, type: "Input" }],
+        pathMappings: [null, ["valid", "folder"], ["missing"], [7, "wrong"]],
+        filenameMappings: false,
+        creationTemplateMappings: [null, ["valid", { source: "inline", value: "# {{ title }}" }], ["bad", { source: "file", value: 42 }]],
+        titlePrefixDateProperties: [null, "created", 42],
+        baseCtimeProperty: { enabled: false, displayName: 42 }, baseMtimeProperty: null,
+        noteTypeDesignation: { targetNoteType: "project", removeProperties: "invalid", autoRename: "false" },
+        unknownSetting: true,
+    } });
+    const settings = env.plugin.settings;
+    assert.equal(settings.schemaSource, "auto");
+    assert.equal(settings.propertyNames.title, "title");
+    assert.equal(settings.wrapAround, true);
+    assert.equal(settings.maxTitleLength, 120);
+    assert.deepEqual(settings.defaultFieldDefinitions, [{ name: "summary", type: "Input" }]);
+    assert.deepEqual(settings.pathMappings, [["valid", "folder"]]);
+    assert.deepEqual(settings.filenameMappings, [["^.*$", "{{ date }}--{{ title }}"]]);
+    assert.deepEqual(settings.creationTemplateMappings, [["valid", { source: "inline", value: "# {{ title }}" }]]);
+    assert.deepEqual(settings.titlePrefixDateProperties, ["created"]);
+    assert.deepEqual(settings.baseCtimeProperty, { enabled: false, displayName: "Date file created" });
+    assert.deepEqual(settings.baseMtimeProperty, { enabled: true, displayName: "Date file modified" });
+    assert.equal(settings.noteTypeDesignation.removeProperties, "empty");
+    assert.equal(settings.noteTypeDesignation.autoRename, true);
+    assert.equal(Object.hasOwn(settings, "unknownSetting"), false);
+    await env.plugin.saveSettings();
+    await env.reload();
+    assert.deepEqual(env.plugin.settings, settings);
+    assert.deepEqual(env.errors, []);
+});
+
+test("loaded arrays and nested settings never share mutable defaults", async () => {
+    const first = await designationHost();
+    const second = await designationHost();
+    first.plugin.settings.pathMappings[0][1] = "changed";
+    first.plugin.settings.filenameMappings[0][1] = "changed";
+    first.plugin.settings.titlePrefixDateProperties.push("changed");
+    first.plugin.settings.defaultFieldDefinitions[0].name = "changed";
+    first.plugin.settings.baseCtimeProperty.enabled = false;
+    assert.equal(second.plugin.settings.pathMappings[0][1], "content/$1");
+    assert.equal(second.plugin.settings.filenameMappings[0][1], "{{ date }}--{{ title }}");
+    assert.equal(second.plugin.settings.titlePrefixDateProperties.includes("changed"), false);
+    assert.equal(second.plugin.settings.defaultFieldDefinitions[0].name, "title");
+    assert.equal(second.plugin.settings.baseCtimeProperty.enabled, true);
+});
+
 function retainedPropertySetting(env) {
     const page = env.settingTabs[0].getSettingDefinitions().find(item => item.name === "Properties");
     const definition = page.items.find(item => item.name === "Note type property");

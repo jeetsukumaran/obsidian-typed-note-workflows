@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
-import yaml from "js-yaml";
+import { parseYaml, stringifyYaml } from "./helpers/yaml.mjs";
 import { designationHost } from "./helpers/designation-host.mjs";
 
 const field = (name, type = "Input", extra = {}) => ({ name, id: name, type, ...extra });
-const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
+const runtime = { moment, parseYaml, stringifyYaml };
 const allRows = element => [...element.rows, ...element.children.flatMap(allRows)];
 const control = (modal, name, index = 0) => allRows(modal.contentEl).find(row => row.name === name)?.controls[index];
 const click = (modal, text) => allRows(modal.contentEl).flatMap(row => row.controls).find(control => control.text === text).click();

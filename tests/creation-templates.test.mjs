@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
-import yaml from "js-yaml";
+import { parseYaml, stringifyYaml } from "./helpers/yaml.mjs";
 import { designationHost } from "./helpers/designation-host.mjs";
 import { openFileMenu } from "./helpers/file-menu.mjs";
 
 const inline = value => ({ source: "inline", value });
 const fileTemplate = value => ({ source: "file", value });
-const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
+const runtime = { moment, parseYaml, stringifyYaml };
 const host = (mappings = [], options = {}) => designationHost({ source: "none", runtime,
     schemas: { project: { fields: [] } }, ...options,
     settings: { filenameMappings: [[".*", "{{ title }}"]], creationTemplateMappings: mappings, ...options.settings },
@@ -18,7 +18,7 @@ const control = (modal, name) => rows(modal.contentEl).find(row => row.name === 
 const click = (modal, text) => rows(modal.contentEl).flatMap(row => row.controls).find(control => control.text === text).click();
 const split = content => {
     const end = content.indexOf("\n---\n", 4);
-    return { properties: yaml.load(content.slice(4, end)), body: content.slice(end + 5) };
+    return { properties: parseYaml(content.slice(4, end)), body: content.slice(end + 5) };
 };
 
 for (const [source, property, propertyNames] of [

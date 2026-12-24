@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import yaml from "js-yaml";
+import { parseYaml, stringifyYaml } from "./helpers/yaml.mjs";
 import { designationHost } from "./helpers/designation-host.mjs";
 
-const runtime = { parseYaml: yaml.load, stringifyYaml: yaml.dump };
+const runtime = { parseYaml, stringifyYaml };
 const host = options => designationHost({ source: "none", runtime,
     schemas: { project: { fields: [{ name: "status", type: "Input" }] } }, ...options });
 const control = (modal, name) => modal.contentEl.rows.find(row => row.name === name).controls[0];
@@ -32,7 +32,7 @@ test("Create Base uses the Bases defaults and generates a schema-aware table", a
     assert.equal(env.created[0].path, "Bases/project.base");
     assert.deepEqual(env.folders, ["Bases"]);
     assert.deepEqual(env.opened, ["Bases/project.base"]);
-    const document = yaml.load(env.created[0].content);
+    const document = parseYaml(env.created[0].content);
     assert.equal(document.filters, 'note["fileClass"] == "project"');
     assert.equal(document.views[0].name, "Project Base");
     assert.deepEqual(document.views[0].order, ["formula.title_link", "status", "file.ctime", "file.mtime"]);
@@ -57,7 +57,7 @@ for (const [source, property, propertyNames] of [
     click(modal, "Create");
     await completion;
     assert.equal(env.created[0].path, "Bases/PROJECT/project--project.base");
-    assert.equal(yaml.load(env.created[0].content).filters, `note["${property}"] == "project"`);
+    assert.equal(parseYaml(env.created[0].content).filters, `note["${property}"] == "project"`);
 });
 
 test("Bases settings persist directory, filename and column options", async () => {
@@ -82,7 +82,7 @@ test("Bases settings persist directory, filename and column options", async () =
     click(modal, "Create");
     await completion;
     assert.equal(env.created[0].path, "custom.project.base");
-    assert.equal(yaml.load(env.created[0].content).views[0].order.includes("file.ctime"), false);
+    assert.equal(parseYaml(env.created[0].content).views[0].order.includes("file.ctime"), false);
 });
 
 test("the selector Base command and former catalog command are absent", async () => {
@@ -119,7 +119,7 @@ for (const concurrentEdit of [false, true]) {
             assert.equal(files["Bases/project.base"], "# another edit\nviews: []\n");
             assert.match(env.notices.at(-1), /changed while confirming replacement/);
         } else {
-            assert.equal(yaml.load(files["Bases/project.base"]).filters, 'note["fileClass"] == "project"');
+            assert.equal(parseYaml(files["Bases/project.base"]).filters, 'note["fileClass"] == "project"');
             assert.match(env.notices.at(-1), /^Replaced Base:/);
         }
     });

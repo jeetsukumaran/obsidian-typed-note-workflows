@@ -49,7 +49,7 @@ export class NotePropertiesService {
         const schemaSignature = this.noteTypeService.schemaSignature(file);
         const resolution = await this.noteTypeService.resolveNoteSchema(file, original);
         const properties = { ...original };
-        const added = this.insertProperties(properties, resolution.noteTypeInfo?.propertyDefaults ?? new Map(),
+        const added = this.insertProperties(properties, resolution.noteTypeInfo?.propertyDefaults ?? new Map<string, unknown>(),
             resolution.noteTypeInfo?.propertyOrder ?? null, mode);
         await this.applyPreparedEdit(file, { sourcePath: file.path, original, properties, added, removed: 0, schemaSignature });
         return added;

@@ -6,6 +6,7 @@ Use Node.js 26 and the committed npm lockfile.
      npm version NEW_VERSION --no-git-tag-version
    The version script synchronizes package.json, manifest.json, and versions.json.
    Skip this step when releasing the currently prepared, unpublished version.
+   Write release notes in release-notes/NEW_VERSION.md.
 2. Run:
      npm ci
      npm run check
@@ -17,10 +18,24 @@ Use Node.js 26 and the committed npm lockfile.
      git push origin NEW_VERSION
 5. The tag workflow builds and validates the plugin, then creates a draft GitHub
    release with main.js, manifest.json, and styles.css attached individually.
-   Review its notes and assets before publishing the draft.
+   It reads release-notes/NEW_VERSION.md and downloads the uploaded assets to
+   verify that they match the build. Review its notes and assets, then publish
+   that existing draft. Do not create a second release for the same tag: a
+   separate published release can hide the draft containing the plugin assets.
+   After publishing, run from the verified build directory:
+     npm run release:check -- --github
 6. For the initial community submission, make the repository public, sign in at
    https://community.obsidian.md, link GitHub, and add this repository. The default
    branch manifest and published release must use the same version. Address any
    automated review errors in a new incremented release.
 
 Making the repository public also exposes its existing commit history.
+
+Development checks
+
+npm run check includes Obsidian's recommended lint rules and all five unsafe-type
+checks with no warnings allowed. The build checks TypeScript with and without
+module interoperability enabled. The plugin uses Obsidian's runtime YAML and date
+functions. Tests use yaml and moment as development dependencies. The scoped
+eslint-plugin-n override replaces the vulnerable version pinned by Microsoft's
+lint plugin; remove the override when that dependency updates its pin.

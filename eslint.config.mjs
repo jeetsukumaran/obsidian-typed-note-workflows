@@ -6,9 +6,8 @@ export default [
     {
         files: ["package.json"],
         rules: {
-            // Test doubles use Obsidian's YAML and date-library semantics.
-            // These development dependencies are excluded from the plugin bundle.
-            "depend/ban-dependencies": ["error", { allowed: ["js-yaml", "moment"] }],
+            // Tests supply the date library that the plugin imports from Obsidian.
+            "depend/ban-dependencies": ["error", { allowed: ["moment"] }],
         },
     },
     {
@@ -20,9 +19,11 @@ export default [
             "@typescript-eslint/restrict-template-expressions": "error",
             "@typescript-eslint/no-base-to-string": "error",
             "no-undef": "off",
-            "@typescript-eslint/no-unsafe-assignment": "off",
-            "@typescript-eslint/no-unsafe-member-access": "off",
-            "@typescript-eslint/no-unsafe-argument": "off",
+            "@typescript-eslint/no-unsafe-assignment": "error",
+            "@typescript-eslint/no-unsafe-member-access": "error",
+            "@typescript-eslint/no-unsafe-argument": "error",
+            "@typescript-eslint/no-unsafe-call": "error",
+            "@typescript-eslint/no-unsafe-return": "error",
         },
     },
 ];

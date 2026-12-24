@@ -1,5 +1,6 @@
 import { Plugin, Menu, MenuItem, TAbstractFile, TFile, TFolder, Notice } from "obsidian";
-import { TypedNoteWorkflowsSettings, DEFAULT_SETTINGS } from "./types";
+import { TypedNoteWorkflowsSettings } from "./types";
+import { loadSettings } from "./settings";
 import { MissingNoteTypeError, NoteTypeService } from "./services/NoteTypeService";
 import { createTypedNoteDraft } from "./services/TypedNoteCreationService";
 import type { TypedNoteWorkflowsAPI } from "./api";
@@ -50,7 +51,7 @@ function submenuOrSection(item: MenuItem, menu: Menu): Menu {
 }
 
 export default class TypedNoteWorkflowsPlugin extends Plugin {
-    settings: TypedNoteWorkflowsSettings = DEFAULT_SETTINGS;
+    settings: TypedNoteWorkflowsSettings = loadSettings(undefined);
     noteTypeService!: NoteTypeService;
     private notePropertiesService!: NotePropertiesService;
 
@@ -401,49 +402,8 @@ export default class TypedNoteWorkflowsPlugin extends Plugin {
     }
 
     async loadSettings(): Promise<void> {
-        // Migrate the previous settings key; future saves use only the new name.
-        const { noteTypeAssignment: legacyDesignation, ...loaded } = (await this.loadData()) ?? {};
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded);
-        const defaultFields: TypedNoteWorkflowsSettings["defaultFieldDefinitions"] = Array.isArray(loaded.defaultFieldDefinitions)
-            ? loaded.defaultFieldDefinitions : DEFAULT_SETTINGS.defaultFieldDefinitions;
-        this.settings.defaultFieldDefinitions = defaultFields.map(field => ({ ...field }));
-        const creationTemplates: TypedNoteWorkflowsSettings["creationTemplateMappings"] =
-            loaded.creationTemplateMappings ?? DEFAULT_SETTINGS.creationTemplateMappings;
-        this.settings.creationTemplateMappings = creationTemplates.map(([pattern, template]) => [pattern, { ...template }]);
-        this.settings.noteTypeDesignation = {
-            ...DEFAULT_SETTINGS.noteTypeDesignation,
-            ...legacyDesignation,
-            ...loaded?.noteTypeDesignation,
-        };
-
-        // Ensure nested objects are properly merged
-        if (loaded?.propertyNames) {
-            this.settings.propertyNames = Object.assign(
-                {},
-                DEFAULT_SETTINGS.propertyNames,
-                loaded.propertyNames
-            );
-        }
-        if (loaded?.pathMappings) {
-            this.settings.pathMappings = loaded.pathMappings;
-        }
-        if (loaded?.filenameMappings) {
-            this.settings.filenameMappings = loaded.filenameMappings;
-        }
-        if (loaded?.baseCtimeProperty) {
-            this.settings.baseCtimeProperty = Object.assign(
-                {},
-                DEFAULT_SETTINGS.baseCtimeProperty,
-                loaded.baseCtimeProperty
-            );
-        }
-        if (loaded?.baseMtimeProperty) {
-            this.settings.baseMtimeProperty = Object.assign(
-                {},
-                DEFAULT_SETTINGS.baseMtimeProperty,
-                loaded.baseMtimeProperty
-            );
-        }
+        const loaded: unknown = await this.loadData();
+        this.settings = loadSettings(loaded);
     }
 
     async saveSettings(): Promise<void> {

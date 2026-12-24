@@ -1,4 +1,5 @@
-import { App, moment, parseYaml, TFile } from "obsidian";
+import { App, parseYaml, TFile } from "obsidian";
+import { moment } from "../utils/moment";
 import { getBaseRows, isBasesAvailable } from "obsidian-bases-adapter";
 import { PropertyDefinition } from "../types";
 

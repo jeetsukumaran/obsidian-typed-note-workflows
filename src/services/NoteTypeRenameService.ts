@@ -196,8 +196,8 @@ export class NoteTypeRenameService {
             if (this.noteTypes.getSource() === "metadata-menu") {
                 for (const queries of [provider.settings.fileClassQueries, provider.initialFileClassQueries]) {
                     if (!Array.isArray(queries)) continue;
-                    for (const query of queries) {
-                        if (query && typeof query === "object" && query.fileClassName === oldName) add(changes, query as Record<string, unknown>, "fileClassName", newName);
+                    for (const query of queries as unknown[]) {
+                        if (query && typeof query === "object" && "fileClassName" in query && query.fileClassName === oldName) add(changes, query, "fileClassName", newName);
                     }
                 }
             }

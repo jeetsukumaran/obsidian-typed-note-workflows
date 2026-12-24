@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import moment from "moment";
-import yaml from "js-yaml";
+import { parseYaml, stringifyYaml } from "./helpers/yaml.mjs";
 import { designationHost } from "./helpers/designation-host.mjs";
 import { openFileMenu } from "./helpers/file-menu.mjs";
 
-const runtime = { moment, parseYaml: yaml.load, stringifyYaml: yaml.dump };
+const runtime = { moment, parseYaml, stringifyYaml };
 const host = options => designationHost({ source: "fileclass", runtime, schemas: { project: { fields: [
     { name: "ready", type: "Boolean" }, { name: "items", type: "MultiInput" },
 ] } }, settings: { filenameMappings: [[".*", "{{ title }}"]] }, ...options });
@@ -37,7 +37,7 @@ test("supplied inputs use the configured title, type alias, schema defaults and 
         settings: { filenameMappings: [[".*", "{{ title }}"]], propertyNames: { title: "heading" } } });
     const file = await env.plugin.createTypedNote({ noteType: "project", title: "Theory", interactive: false });
     assert.equal(file.path, "content/project/Theory.md");
-    assert.deepEqual(yaml.load(env.created[0].content.split("---\n")[1]), { heading: "Theory", ready: false, items: [], "content-type": "project" });
+    assert.deepEqual(parseYaml(env.created[0].content.split("---\n")[1]), { heading: "Theory", ready: false, items: [], "content-type": "project" });
     assert.deepEqual(env.modals, []);
     assert.deepEqual(env.opened, []);
 });

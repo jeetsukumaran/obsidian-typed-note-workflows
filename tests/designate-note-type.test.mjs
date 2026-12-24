@@ -137,27 +137,22 @@ test("partial settings receive independent designation defaults without sharing 
     assert.equal(env.plugin.settings.propertyNames.noteType, "kind");
 });
 
-for (const migrated of [undefined, { targetNoteType: "project", removeProperties: "never" }]) {
-    test(`legacy preferences migrate without losing choices (new preferences present: ${Boolean(migrated)})`, async () => {
-        const legacy = { targetNoteType: "old", updateFileLocation: false, autoRename: false, autoReshelve: false,
-            addMissingProperties: false, removeProperties: "all", sortMode: "none", newPropertiesPosition: "prepend" };
-        const env = await designationHost({ settings: { noteTypeAssignment: legacy, noteTypeDesignation: migrated } });
-        const expected = { ...legacy, ...migrated };
-        assert.deepEqual(env.plugin.settings.noteTypeDesignation, expected);
-        assert.equal(Object.hasOwn(env.plugin.settings, "noteTypeAssignment"), false);
-        const dialog = env.open();
-        assert.equal(dialog.control("New note type").value, expected.targetNoteType);
-        assert.equal(dialog.control("Update file location").value, false);
-        assert.equal(dialog.control("Remove properties outside the new schema").value, expected.removeProperties);
-        dialog.click("Review properties");
-        await dialog.completion;
-        assert.equal(Object.hasOwn(env.saved, "noteTypeAssignment"), false);
-        assert.deepEqual(env.saved.noteTypeDesignation, expected);
-        await env.reload();
-        assert.deepEqual(env.plugin.settings.noteTypeDesignation, expected);
-        assert.deepEqual(env.errors, []);
-    });
-}
+test("designation preferences persist using the current settings model", async () => {
+    const preferences = { targetNoteType: "project", updateFileLocation: false, autoRename: false, autoReshelve: false,
+        addMissingProperties: false, removeProperties: "never", sortMode: "none", newPropertiesPosition: "prepend" };
+    const env = await designationHost({ settings: { noteTypeDesignation: preferences } });
+    assert.deepEqual(env.plugin.settings.noteTypeDesignation, preferences);
+    const dialog = env.open();
+    assert.equal(dialog.control("New note type").value, preferences.targetNoteType);
+    assert.equal(dialog.control("Update file location").value, false);
+    assert.equal(dialog.control("Remove properties outside the new schema").value, preferences.removeProperties);
+    dialog.click("Review properties");
+    await dialog.completion;
+    assert.deepEqual(env.saved.noteTypeDesignation, preferences);
+    await env.reload();
+    assert.deepEqual(env.plugin.settings.noteTypeDesignation, preferences);
+    assert.deepEqual(env.errors, []);
+});
 
 test("designation command labels retain the stored IDs used by existing hotkeys", async () => {
     const env = await designationHost();

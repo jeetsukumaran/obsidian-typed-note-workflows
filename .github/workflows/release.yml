@@ -27,5 +27,9 @@ jobs:
           RELEASE_VERSION: ${{ github.ref_name }}
         run: |
           gh release create "$RELEASE_VERSION" --verify-tag \
-            --title "$RELEASE_VERSION" --draft --generate-notes \
+            --title "$RELEASE_VERSION" --draft --notes-file "release-notes/$RELEASE_VERSION.md" \
             main.js manifest.json styles.css
+      - name: Verify uploaded release assets and notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: npm run release:check -- --github --draft
